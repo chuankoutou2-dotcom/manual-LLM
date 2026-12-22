@@ -23,3 +23,7 @@ __pycache__/
 *.log
 *.tmp
 .DS_Store
+
+# 利用者の資料と、そこから作った検索用データ
+/workspace/*/data/
+/outputs/*/data/

@@ -1,7 +1,7 @@
 ---
-status: review
+status: done
 owner: claude
-updated: 2026-12-22 08:49 UTC
+updated: 2026-12-22 09:01 UTC
 branch: claude/admiring-volta-3z7fss
 ---
 
@@ -12,7 +12,7 @@ branch: claude/admiring-volta-3z7fss
 - 目的: 複数の AI が共通のルールで作業できる環境を用意する
 - [x] 必読の README と、各 AI 向けの入口ファイルがある
 - [x] 資料・コード・成果物・進捗のフォルダと、それぞれの使い方がある
-- [ ] 人間が内容を確認し、`main` に取り込む
+- [x] 人間が内容を確認し、`main` に取り込む
 
 ## 触る範囲
 
@@ -21,6 +21,7 @@ branch: claude/admiring-volta-3z7fss
 ## 記録
 
 - 2026-12-22 08:49 UTC [claude] フォルダ構成、ルール、進捗テンプレートを作成
+- 2026-12-22 09:01 UTC [claude] 人間の指示で main にマージ済み。前提の回答を README に反映
 
 ## 連絡
 

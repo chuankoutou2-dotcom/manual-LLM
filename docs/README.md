@@ -11,4 +11,4 @@
 
 | ファイル | 内容 |
 | --- | --- |
-| (まだありません) | |
+| [local-llm-candidates.md](references/local-llm-candidates.md) | ローカルで動かすモデルと実行ソフトの候補 |
