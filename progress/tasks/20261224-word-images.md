@@ -1,7 +1,7 @@
 ---
 status: in_progress
 owner: codex
-updated: 2026-12-24 04:24 UTC
+updated: 2026-12-24 04:26 UTC
 branch: codex/word-images
 ---
 
@@ -27,6 +27,7 @@ branch: codex/word-images
 - 2026-12-24 04:24 UTC [codex] 未完成・配置別保存。word_images.py で配置と余白処理、word_document.py で承認と関連追加。workspace/manual-ocr で .venv/bin/python -m unittest test_word test_review は依存不足を解消後12件成功。次は API と画面。画像保存は未検証。 前回 a6ccda3 はリモート一致。今回分は送信後に照合。
 - 2026-12-24 04:24 UTC [codex] 未完成・画像APIと試験。word_review と local_models に OCR・質問・プレビューを追加。test_word_images を追加し .venv/bin/python -m unittest test_word_images test_word test_review は16成功1失敗。RGB と RGBA の符号化比較が原因。次は画素と承認済みPNGの照合に修正。UI未着手。 前回 fbeaf77 はリモート一致。今回分は送信後に照合。
 - 2026-12-24 04:24 UTC [codex] 未完成・画素照合修正。test_word_images で全画素と確認案を照合。前記17件再実行成功。次は画面実装、OCR・画面操作未検証。 前回 fb6219a はリモート一致。今回分は送信後に照合。
+- 2026-12-24 04:26 UTC [codex] 未完成・画像画面。review/ の HTML・CSS・JS と word_review に画像タブ、検索、比較、拡大、取消と質問を追加。node --check review/review.js と CHROMIUM_PATH=/usr/bin/chromium .venv/bin/python check_review.py で既存本文操作2幅成功。次は画像ブラウザ試験。 前回 ead6ec8 はリモート一致。今回分は送信後に照合。
 
 ## 連絡
 

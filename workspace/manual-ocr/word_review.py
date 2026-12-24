@@ -35,6 +35,11 @@ def dispatch(review, ai, path, data):
         if path == "/thumbnail":
             image.thumbnail((144, 96))
         return {"image": pictures.encoded(pictures.png(image))}
+    if path == "/fit" and set(data) == {"number", "image"}:
+        n = data["number"]
+        if type(n) is not int or n not in review.images:
+            raise ValueError("画像番号が不正です。")
+        return {"image": pictures.encoded(pictures.fit(review.images[n], data["image"]))}
     if path == "/ask" and ai and set(data) == {"number", "question"}:
         image = pictures.original(review, data["number"])
         return {"text": local_models.ask_image(pictures.encoded(pictures.png(image)), data["question"])}
@@ -95,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            limit = 16 if self.path == "/preview" else 1
+            limit = 16 if self.path in ("/preview", "/fit") else 1
             if not 0 < size <= limit * 1024 * 1024:
                 self.reply({"error": "変更量を減らしてください。"}, 413)
                 return

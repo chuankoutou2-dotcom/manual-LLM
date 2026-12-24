@@ -86,9 +86,14 @@ function update() {
   else drafts.set(selected.number, text);
   $("undo").disabled = !drafts.has(selected.number);
   $("length").textContent = Array.from(text).length + " / 2,000 文字";
-  $("preview").disabled = !drafts.size;
-  $("preview").textContent = "変更内容を確認（" + drafts.size + "件）";
+  countChanges();
   if (wasChanged !== drafts.has(selected.number)) list();
+}
+
+function countChanges() {
+  const count = drafts.size + replacements.size;
+  $("preview").disabled = !count;
+  $("preview").textContent = "変更内容を確認（" + count + "件）";
 }
 
 function select(item) {
@@ -153,9 +158,9 @@ $("adopt").onclick = () => {
 };
 
 $("preview").onclick = () => run("変更箇所を確認しています…", async () => {
-  plan = await post("/preview", {changes: Object.fromEntries(drafts)});
-  $("diffTitle").textContent = plan.changes.length + "か所の変更を確認";
-  $("diff").replaceChildren(...plan.changes.map(compare));
+  plan = await post("/preview", {changes: Object.fromEntries(drafts), images: Object.fromEntries(replacements)});
+  $("diffTitle").textContent = (plan.changes.length + plan.images.length) + "か所の変更を確認";
+  $("diff").replaceChildren(...plan.changes.map(compare), ...plan.images.map(imageChange));
   paths("paths", plan);
   step(1);
 });
@@ -184,13 +189,174 @@ $("approve").onclick = () => run("原本を照合し、別のファイルに保�
   }
 });
 
+const replacements = new Map();
+let images, current, source;
+const uri = value => "data:image/png;base64," + value;
+const caption = image => "画像 " + image.number + "　段落 " + image.paragraph;
+
+function imagePair(before, after) {
+  return [before, after].map((data, index) => {
+    const column = element("div", "");
+    const title = index ? "変更後" : "変更前";
+    column.append(element("h4", title));
+    if (!data) {
+      column.append(element("p", "差し替えなし", "note"));
+      return column;
+    }
+    const button = element("button", "", "picture");
+    const img = new Image();
+    img.alt = title + "を拡大";
+    img.src = uri(data);
+    button.append(img);
+    button.onclick = () => {
+      $("large").src = img.src;
+      $("zoom").showModal();
+    };
+    column.append(button);
+    return column;
+  });
+}
+
+$("closeZoom").onclick = () => $("zoom").close();
+function imageChange(change) {
+  const block = element("div", "", "change");
+  const pair = element("div", "", "compare");
+  pair.append(...imagePair(change.before, change.after));
+  block.append(element("strong", caption(change)), pair);
+  return block;
+}
+
+function gallery() {
+  const query = $("searchImages").value.trim().toLowerCase();
+  const rows = [];
+  for (const image of images) {
+    const title = caption(image);
+    if (!(title + (image.text || "")).toLowerCase().includes(query)) continue;
+    const row = element("button", "");
+    const thumb = new Image();
+    image.node = thumb;
+    thumb.alt = "";
+    if (image.thumb) thumb.src = uri(image.thumb);
+    row.append(thumb, element("span", title + (replacements.has(image.number) ? "　変更あり" : "")));
+    if (image === current) row.setAttribute("aria-current", "true");
+    row.onclick = () => run("画像を開いています…", () => choose(image));
+    rows.push(row);
+  }
+  $("gallery").replaceChildren(...(rows.length ? rows : [element("p", "該当なし。文字検索には読み取りが必要です。")]));
+}
+
+function refreshImage() {
+  $("pair").replaceChildren(...imagePair(source, current.preview));
+  $("restore").disabled = !replacements.has(current.number);
+  $("recognized").textContent = current.text ?? "未読み取り";
+  $("upload").value = "";
+  gallery();
+  countChanges();
+}
+
+async function choose(image) {
+  const result = await post("/image", {number: image.number});
+  current = image;
+  $("upload").disabled = $("readOne").disabled = false;
+  source = result.image;
+  $("imageTitle").textContent = caption(image);
+  $("answer").textContent = $("question").value = "";
+  $("ask").disabled = true;
+  refreshImage();
+  $("question").disabled = false;
+}
+
+function mode(pictures) {
+  for (const id of ["textSide", "textPanel", "scope"]) $(id).hidden = pictures;
+  for (const id of ["imagePanel", "imageSide"]) $(id).hidden = !pictures;
+  $("texts").setAttribute("aria-pressed", String(!pictures));
+  $("pictures").setAttribute("aria-pressed", String(pictures));
+}
+
+async function showImages() {
+  mode(true);
+  gallery();
+  if (!current) {
+    $("upload").disabled = $("restore").disabled = $("readOne").disabled = true;
+    try {
+      await choose(images[0]);
+    } finally {
+      loadThumbs();
+    }
+  }
+}
+
+async function loadThumbs() {
+  for (const image of images) {
+    try {
+      image.thumb = (await post("/thumbnail", {number: image.number})).image;
+      if (image.node) image.node.src = uri(image.thumb);
+    } catch {
+      if (image.node) image.node.alt = "表示不可";
+    }
+  }
+}
+
+$("texts").onclick = () => mode(false);
+$("pictures").onclick = () => run("画像を準備しています…", showImages);
+$("searchImages").oninput = gallery;
+$("question").oninput = () => { $("ask").disabled = !$("question").value.trim(); };
+$("ask").onclick = () => run("この PC で回答を作っています…", async () => {
+  $("answer").textContent = "";
+  $("answer").textContent = (await post("/ask", {
+    number: current.number, question: $("question").value
+  })).text;
+});
+
+async function recognize(image) {
+  image.text = (await post("/ocr", {number: image.number})).text || "文字なし";
+  if (image === current) $("recognized").textContent = image.text;
+  gallery();
+}
+$("readOne").onclick = () => run("文字を読み取っています…", () => recognize(current));
+$("readAll").onclick = () => run("文字を読み取っています…", async () => {
+  for (const image of images) {
+    $("status").textContent = "読み取り中 " + image.number + " / " + images.length;
+    if (image.text === undefined) await recognize(image);
+  }
+});
+
+$("restore").onclick = () => {
+  replacements.delete(current.number);
+  current.preview = null;
+  refreshImage();
+};
+
+$("upload").onchange = () => run("表示枠を確認しています…", async () => {
+  const file = $("upload").files[0];
+  $("upload").value = "";
+  if (!file) return;
+  if (file.size > 9 * 1024 ** 2) throw new Error("9 MiB 以下の画像を選んでください。");
+  const data = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(new Error("画像を読み取れません。"));
+    reader.readAsDataURL(file);
+  });
+  const result = await post("/fit", {number: current.number, image: data});
+  current.preview = result.image;
+  replacements.set(current.number, data);
+  refreshImage();
+});
+
 run("", async () => {
   const data = await post("/document");
   items = data.paragraphs;
   $("name").textContent = data.name;
   $("total").textContent = items.length + "件";
   $("ai").hidden = !data.ai;
-  select(items[0]);
+  images = data.images;
+  $("vision").hidden = !data.ai;
+  $("texts").disabled = !items.length;
+  $("pictures").textContent = "画像（" + images.length + "）";
+  $("modes").hidden = !images.length;
+  if (items.length) { mode(false); select(items[0]); }
+  else { document.querySelector("main").hidden = false; await showImages(); }
   document.querySelector("main").hidden = false;
 }).then(() => {
   if (!items) $("name").textContent = "文書を開けませんでした";
