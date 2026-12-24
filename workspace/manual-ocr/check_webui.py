@@ -35,7 +35,7 @@ def check(client, base):
         print(name, "OK")
 
 
-def main():
+def main(check_models=None):
     check_languages()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -43,7 +43,7 @@ def main():
     base = f"http://127.0.0.1:{port}"
     with tempfile.TemporaryDirectory() as tmp, local_reader() as (url, key), requests.Session() as client:
         client.trust_env = False
-        command, env = ui_command(Path(tmp), url, key, port)
+        command, env = ui_command(Path(tmp), url, key, port, ollama=check_models is not None)
         email = "test@example.org"
         password = secrets.token_urlsafe(30) + "aA1!"
         env.update(WEBUI_ADMIN_EMAIL=email, WEBUI_ADMIN_PASSWORD=password)
@@ -68,6 +68,8 @@ def main():
             if not features["offline_mode"] or features["enable_web_search"] or features["enable_code_execution"]:
                 raise ValueError("実行設定が想定と異なります。")
             check(client, base)
+            if check_models is not None:
+                check_models(client, base)
         finally:
             process.terminate()
             try:

@@ -12,6 +12,7 @@ import sys
 from threading import Thread
 from urllib.parse import unquote
 
+import local_models
 from reader import MAX_BYTES, check_languages, extract
 
 
@@ -89,7 +90,6 @@ def ui_command(state, url, key, port, ollama=False):
         ENABLE_VERSION_UPDATE_CHECK="false",
         ENABLE_OPENAI_API="false",
         ENABLE_OLLAMA_API=str(ollama).lower(),
-        OLLAMA_BASE_URL="http://127.0.0.1:11434",
         ENABLE_WEB_SEARCH="false",
         ENABLE_WEB_SEARCH_CONFIRMATION="true",
         ENABLE_COMMUNITY_SHARING="false",
@@ -108,6 +108,8 @@ def ui_command(state, url, key, port, ollama=False):
         ALLOWED_FILE_EXTENSIONS="docx,pdf,png,jpg,jpeg",
         FILE_MAX_SIZE="50",
     )
+    if ollama:
+        env.update(local_models.settings())
     return [exe, "serve", "--host", "127.0.0.1", "--port", str(port)], env
 
 
@@ -124,5 +126,7 @@ if __name__ == "__main__":
         with local_reader() as (url, key):
             command, env = ui_command(state, url, key, 8080, args.ollama)
             sys.exit(subprocess.call(command, env=env, cwd=state))
+    except ValueError as error:
+        sys.exit(str(error))
     except KeyboardInterrupt:
         pass
