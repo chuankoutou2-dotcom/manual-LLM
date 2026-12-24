@@ -32,7 +32,6 @@ class PictureTests(unittest.TestCase):
         self.assertEqual(r.images[1]["path"], r.images[2]["path"])
         plan = r.preview({"1": "更新"}, {"2": self.new})
         self.assertEqual(plan["images"][0]["paragraph"], 4)
-        self.assertEqual(plan["images"][0]["after"], self.new)
         result = r.finish(plan["token"], True)
         self.assertEqual(result["count"], 2)
         self.assertEqual(self.raw, self.path.read_bytes())
@@ -40,7 +39,8 @@ class PictureTests(unittest.TestCase):
         saved = Review(result["output"])
         self.assertEqual(saved.items[1]["text"], "更新")
         self.assertEqual(original(saved, 1).tobytes(), original(r, 1).tobytes())
-        self.assertEqual(encoded(png(original(saved, 2))), self.new)
+        self.assertEqual(encoded(png(original(saved, 2))), plan["images"][0]["after"])
+        self.assertEqual(original(saved, 2).tobytes(), Image.new("RGBA", (1100, 150), "red").tobytes())
         doc = Document(result["output"])
         header = doc.sections[0].header
         rid = next(header._element.iter(qn("a:blip"))).get(qn("r:embed"))
