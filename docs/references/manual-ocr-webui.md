@@ -26,12 +26,21 @@
 
 [決定と使い分け](../decisions/20261224-qwen-models.md)に従い、接続設定は [local_models.py](../../workspace/manual-ocr/local_models.py) に集約する。以下は設定した識別名。モデル本体は未取得で、Windows PC へのインストールは利用者の明示的な指示まで禁止。
 
-| 用途 | Ollama の識別名・配布元の確認先 | 版・ライセンスの確認先 |
-| --- | --- | --- |
-| 画像と文章 | [qwen3-vl:8b](https://ollama.com/library/qwen3-vl:8b) | [Qwen3-VL 8B の原版](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) |
-| 文章 | [qwen3:14b](https://ollama.com/library/qwen3:14b) | [Qwen3 14B の原版](https://huggingface.co/Qwen/Qwen3-14B) |
+### 配布元で確認した仕様
 
-2026-12-24 にクラウドから配布情報の取得を試行。中継時に HTTP 403 が返ったため、表のリンクは今後の確認用。タグが指す実体、量子化方式、ライセンス、ダイジェストは未照合。導入許可後に各配布物を確認し、実際の版と保存場所を追記する。保存先の候補は `D:\manual-LLM\models` で、まだ設定していない。
+確認日 2026-12-24（UTC）。Ollama の掲載値を使い、Qwen 公式の Hugging Face モデルカードと用途・ライセンスを照合した。
+
+| 用途 | Ollama の識別名 | 表示サイズ | 量子化 | 確認時の短縮 ID | Qwen 公式のモデルカード |
+| --- | --- | --- | --- | --- | --- |
+| 画像と文章の入力 | [qwen3-vl:8b](https://ollama.com/library/qwen3-vl:8b) | 6.2 GB | Q4_K_M | `9cf69da2b16d` | [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) |
+| 文章の入力・生成 | [qwen3:14b](https://ollama.com/library/qwen3:14b) | 9.3 GB | Q4_K_M | `bdbd181c33f2` | [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B) |
+
+- いずれもモデル本体は4ビット系の量子化方式。画像用の 6.2 GB には、モデル本体 5.0 GB と画像処理用の部品 1.2 GB が含まれる。画像用の配布ページは必要な Ollama の版として 0.12.7 を挙げている。
+- 表示サイズの合計は約 15.5 GB。実行時には会話履歴や画像処理などにも GPU メモリを使う。16 GB の GPU での同時常駐は想定せず、1モデルずつ評価する。
+- [画像用のライセンス](https://ollama.com/library/qwen3-vl:8b/blobs/7339fa418c9a) と [文章用のライセンス](https://ollama.com/library/qwen3:14b/blobs/d18a5cc71b84) は Apache License 2.0。社内業務や商用での利用が可能。モデルを再配布する場合は第4条に従い、ライセンスの写しの提供、変更箇所の明示、該当する著作権表示や NOTICE の保持などを行う。資料自体の利用条件は別途確認する。
+- 短縮 ID は確認時の目印で、同じタグの配布内容が後で変わる場合がある。モデル本体の完全なダイジェストと実機での動作は未確認。保存先候補は `D:\manual-LLM\models`。まだ設定していない。
+
+### 接続時の動作
 
 - 画面確認用の起動では Ollama と通信しない。接続ありの場合のみ `127.0.0.1:11434` でモデル一覧と機能を確認する。両モデルの文章生成、画像用モデルの画像入力が必要。モデルが不足する場合やリモート参照の指定を検出した場合は起動を中止する。ダウンロードは行わない。
 - Open WebUI の Ollama 一覧を上記2件に絞り、初期選択を画像用にする。利用者の既存の選択は上書きしない。選択したモデルに質問を送る。資料中の図が自動でモデルに転送されるわけではない。

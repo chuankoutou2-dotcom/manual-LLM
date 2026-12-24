@@ -1,7 +1,7 @@
 ---
-status: in_progress
+status: done
 owner: codex
-updated: 2026-12-24 01:04 UTC
+updated: 2026-12-24 01:05 UTC
 branch: codex/manual-ocr-webui
 ---
 
@@ -14,7 +14,7 @@ branch: codex/manual-ocr-webui
 - [x] クラウドで Open WebUI のモデル一覧と振り分けを検証する。
 - [x] 仕様、未検証事項、Windows への導入保留を明記する。
 
-- [ ] 公式ページで配布情報を照合し、設計書の未確認事項を更新する。
+- [x] 公式ページで配布情報を照合し、設計書の未確認事項を更新する。
 
 ## 触る範囲
 
@@ -30,12 +30,14 @@ branch: codex/manual-ocr-webui
 
 - 2026-12-24 01:04 UTC [codex] 利用者による通信設定の適用後、保留していた公式配布情報の確認を再開。今回の更新は `docs/references/manual-ocr-webui.md` とこの記録に限定。
 
+- 2026-12-24 01:05 UTC [codex] クラウドの curl で Ollama と Hugging Face の4ページおよびリンク先のライセンス2件が HTTP 200。Python でページのモデル名、容量、量子化、短縮 ID、用途、Apache License 2.0 の表記と設定・設計書の一致を確認。git diff --check 成功。モデル本体は取得せず、Windows PC の操作なし。
+
 ## 連絡
 
 - 2026-12-24 00:40 UTC [利用者 → codex] 2モデルの構成を採用。次の明示的な指示まで Windows PC へのインストールは禁止。
 
 ## 引き継ぎ
 
-- 残っていること: 実際の配布物と AI の回答・速度、Windows 上の動作は未確認。
+- 残っていること: モデル本体の完全なダイジェスト、AI の回答・速度、Windows 上の動作は未確認。
 - 次にすること: 実機への導入は利用者の明示的な指示があるまで保留。main への反映も未承認。
 - 注意点: Windows PC にアクセスしない。モデル本体は取得しない。
