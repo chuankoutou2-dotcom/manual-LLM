@@ -14,6 +14,7 @@ from urllib.parse import unquote
 
 import local_models
 import manual_search
+from word_review import review_server, show_link
 from reader import EXTENSIONS, MAX_BYTES, check_languages, extract
 
 
@@ -215,6 +216,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ollama", action="store_true", help="同じ PC の Ollama を使う")
     parser.add_argument("--documents", type=Path, help="検索する資料フォルダー（直下のみ）")
+    parser.add_argument("--word", type=Path, help="別名保存の対象にする Word 文書を1件指定")
     args = parser.parse_args()
     try:
         check_languages()
@@ -231,7 +233,9 @@ if __name__ == "__main__":
                 print(f"除外 {name!r} ({reason})")
         with local_reader() as (url, key), local_search(index, args.ollama) as search:
             command, env = ui_command(state, url, key, 8080, args.ollama, search)
-            sys.exit(subprocess.call(command, env=env, cwd=state))
+            with review_server(args.word, args.ollama) as link:
+                show_link(link)
+                sys.exit(subprocess.call(command, env=env, cwd=state))
     except (ValueError, OSError) as error:
         sys.exit(str(error))
     except KeyboardInterrupt:

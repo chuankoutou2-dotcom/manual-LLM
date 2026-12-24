@@ -84,6 +84,12 @@ def _editable(root):
     return paragraphs
 
 
+def validate_text(text, n):
+    if (not isinstance(text, str) or not text.strip() or len(text) > TEXT_LIMIT
+            or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF or c in "\ufffe\uffff" for c in text)):
+        raise ValueError(f"段落{n} は改行・タブを含まない1〜{TEXT_LIMIT}文字にしてください。")
+
+
 def _diff(before, after):
     return SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
 
@@ -204,9 +210,7 @@ class Review:
             n = int(key)
             if n not in self.items or str(n) != key:
                 raise ValueError("編集できない段落です。")
-            if (not isinstance(text, str) or not text.strip() or len(text) > TEXT_LIMIT
-                    or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF or c in "\ufffe\uffff" for c in text)):
-                raise ValueError(f"段落{n} は改行・タブを含まない1〜{TEXT_LIMIT}文字にしてください。")
+            validate_text(text, n)
             before = self.items[n]["text"]
             if text == before:
                 continue

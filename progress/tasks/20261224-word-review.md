@@ -1,7 +1,7 @@
 ---
 status: in_progress
 owner: codex
-updated: 2026-12-24 01:29 UTC
+updated: 2026-12-24 01:34 UTC
 branch: codex/word-review
 ---
 
@@ -10,8 +10,8 @@ branch: codex/word-review
 ## 目的と完成条件
 
 - 目的: 既存の画像入り Word 文書を、原本を上書きせずに修正する。
-- [ ] 本文・表内の段落を選び、手入力またはローカル AI で修正案を作れる。
-- [ ] 原本・変更前後・保存先を表示し、承認前とキャンセル時に書き込まない。
+- [x] 本文・表内の段落を選び、手入力またはローカル AI で修正案を作れる。
+- [x] 原本・変更前後・保存先を表示し、承認前とキャンセル時に書き込まない。
 - [x] 承認時に原本を再確認し、バックアップと別名の編集済み文書を作成・検証する。
 - [ ] 合成文書で画像・書式の保持、原本変更、二重承認などを検証し、使い方を記載する。
 
@@ -23,6 +23,7 @@ branch: codex/word-review
 
 - 2026-12-24 01:25 UTC [codex] 手元・リモートで競合する作業がないことを確認。資料検索版 ea6afd6 から分岐。
 - 2026-12-24 01:29 UTC [codex] 原本確認と別名保存を実装。.venv/bin/python -m unittest -v test_word で8件成功。差分確認中・取消時の無書き込み、原本変更時の中断、二重承認の拒否、画像・表・書式とバックアップの保持を検証。
+- 2026-12-24 01:34 UTC [codex] Word 用の確認画面とローカル Qwen3 14B への修正依頼を実装。`node --check review/review.js`、`.venv/bin/python -m unittest -v`（28件）、`uv pip check --python .venv/bin/python` が成功。`check_review.py` は導入済み Playwright と Chromium で画面幅1280・390の両方で成功。手入力と模擬提案、確認の取消、再確認後の別名保存を確認。`.venv/bin/python check_search.py` も検索単独・模擬回答付き両方で成功。
 
 ## 連絡
 
@@ -30,6 +31,6 @@ branch: codex/word-review
 
 ## 引き継ぎ
 
-- 残っていること: ブラウザ画面と AI 連携、結合試験、手順書。
-- 次にすること: 修正案の作成と事前承認の画面を作る。
+- 残っていること: 画面例と手順書。
+- 次にすること: 操作方法と検証範囲を文書化する。
 - 注意点: Word 文書や認証情報を Git に入れない。
