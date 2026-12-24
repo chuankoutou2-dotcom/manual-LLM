@@ -1,7 +1,7 @@
 ---
-status: in_progress
+status: review
 owner: codex
-updated: 2026-12-24 03:50 UTC
+updated: 2026-12-24 03:51 UTC
 branch: codex/worker-handover
 started: 2026-12-24 03:48 UTC
 base: 151c7cdce0029859f16b1cb9697612c46d5fdfd9
@@ -53,8 +53,16 @@ GitHub だけで保存範囲と再開点が分かるようにする。手順・�
 - README.md に全 AI の保存義務、progress/README.md に全枝取得・中断・復帰・失敗対応、progress/TEMPLATE.md に開始と工程の証拠欄を追加。人間の明示承認に従い git apply し重複防止のため案ファイルを撤去。git diff --check 成功。
 - 実装済み。次は反映後の全枝・対象ファイル・機密点検と照合。新規不具合なし。main 統合未承認。
 
+### 2026-12-24 03:51 UTC [codex] 最終確認完了・人間のレビューへ
+- 前回確認 d92260611381009e2cc7cbf77f0af7054ca8e9c6 は origin/codex/worker-handover と一致。今回分は送信前。次の照合は git ls-remote origin refs/heads/codex/worker-handover と git rev-parse HEAD。
+- 当タスクのみレビュー待ちに更新。git diff --check origin/main HEAD 成功。git diff --exit-code で workspace、outputs、AI 入口3件の変更なし。git ls-remote で main と Word の先端不変。Python で変更6件が Markdown のみ、相対リンク切れと代表的な鍵パターンなしを確認。目視でも禁止資料なし。
+- 作業範囲内の未実装・進行中・未解決不具合なし。実機・別アカウント・自動保存保証は対象外。次は人間のレビュー。統合まで他枝には適用されない。
+
 ## 連絡
+- 反映承認は下記引き継ぎを参照。
 - 共通ルールの反映は承認待ち。
 
 ## 引き継ぎ
 - 最後の記録とリモート先端を照合。未保存差分の存在は断定しない。
+- 2026-12-24 03:51 UTC [codex → 人間] 専用枝への反映承認済み。main への統合は別途判断をお願いします。
+- 残作業はレビュー。次は git diff origin/main...origin/codex/worker-handover で文書6件を確認。他枝との統合時は各枝の前提と資料一覧を保持。Word の復旧は別案件。
