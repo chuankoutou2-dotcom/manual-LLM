@@ -1,0 +1,25 @@
+---
+owner: codex
+status: in_progress
+branch: codex/webui-recheck
+started: 2026-12-24 04:44 UTC
+updated: 2026-12-24 04:44 UTC
+base: e0a8a587c15f3da8b31a50be450448c79dda1a4f
+---
+
+# 統合後の Open WebUI 再検証
+
+## 目的と完成条件
+main の workspace/manual-ocr で実サーバーを起動し check_webui.py、check_models.py、check_search.py の取り込み・モデル転送・検索の結果を確認する。Word 校正との同時起動も調べる。
+
+## 触る範囲
+当記録と一時環境のみ。既存の Python 3.12、Tesseract、固定依存を使う。実モデル、実資料、Windows、アプリ変更、main への反映は対象外。
+
+## 記録
+- 2026-12-24 04:44 UTC [codex] 全枝の競合なし。基点は origin/main 一致。未検証。次は依存導入、合成データ試験、結果照合。
+
+## 連絡
+- AI は模擬応答を使用する。
+
+## 引き継ぎ
+- 作業枝の最新記録とリモートを照合し、残った試験から再開。
