@@ -118,3 +118,19 @@ def settings():
         "MODEL_ORDER_LIST": json.dumps(MODELS),
         "DEFAULT_MODELS": VISION,
     }
+
+
+def ask_image(image, question):
+    """選択した画像と質問だけを同一 PC の画像対応モデルに渡す。"""
+    if not isinstance(question, str) or not question.strip() or len(question) > 500:
+        raise ValueError("質問を1〜500文字で入力してください。")
+    _require_local((VISION,))
+    response = _request("/api/chat", {
+        "model": VISION, "stream": False, "think": False,
+        "messages": [{"role": "user", "content": question.strip(), "images": [image]}],
+        "options": {"temperature": 0, "num_predict": 1024},
+    }, timeout=120)
+    answer = response.get("message", {}).get("content")
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError("画像への回答を読み取れません。")
+    return answer

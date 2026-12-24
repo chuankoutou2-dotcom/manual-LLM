@@ -9,6 +9,8 @@ import sys
 from threading import Event, Lock, Thread
 
 import local_models
+import reader
+import word_images as pictures
 from word_document import Review, validate_text
 
 ASSETS = {
@@ -22,7 +24,20 @@ def dispatch(review, ai, path, data):
     if not isinstance(data, dict):
         raise ValueError("要求の形式が不正です。")
     if path == "/document" and not data:
-        return {"name": review.path.name, "paragraphs": list(review.items.values()), "ai": ai}
+        return {"name": review.path.name, "paragraphs": list(review.items.values()), "ai": ai,
+                "images": [{"number": n, "paragraph": item["paragraph"]}
+                           for n, item in review.images.items()]}
+    if path in ("/image", "/thumbnail", "/ocr") and set(data) == {"number"}:
+        image = pictures.original(review, data["number"])
+        if path == "/ocr":
+            reader.check_languages()
+            return {"text": reader.ocr(image)}
+        if path == "/thumbnail":
+            image.thumbnail((144, 96))
+        return {"image": pictures.encoded(pictures.png(image))}
+    if path == "/ask" and ai and set(data) == {"number", "question"}:
+        image = pictures.original(review, data["number"])
+        return {"text": local_models.ask_image(pictures.encoded(pictures.png(image)), data["question"])}
     if path == "/suggest" and ai and set(data) == {"number", "instruction"}:
         n, instruction = data["number"], data["instruction"]
         if type(n) is not int or n not in review.items:
@@ -32,8 +47,8 @@ def dispatch(review, ai, path, data):
         text = local_models.suggest_revision(review.items[n]["text"], instruction)
         validate_text(text, n)
         return {"text": text}
-    if path == "/preview" and set(data) == {"changes"}:
-        return review.preview(data["changes"])
+    if path == "/preview" and set(data) in ({"changes"}, {"changes", "images"}):
+        return review.preview(data["changes"], data.get("images"))
     if path == "/cancel" and set(data) == {"token"}:
         return review.finish(data["token"], False)
     if path == "/approve" and set(data) == {"token", "approve"} and data["approve"] is True:
@@ -55,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
-                         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; "
                          "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         self.end_headers()
         self.wfile.write(body)
@@ -80,7 +95,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 1024 * 1024:
+            limit = 16 if self.path == "/preview" else 1
+            if not 0 < size <= limit * 1024 * 1024:
                 self.reply({"error": "変更量を減らしてください。"}, 413)
                 return
             data = json.loads(self.rfile.read(size))
