@@ -11,4 +11,5 @@
 
 | ファイル | 内容 |
 | --- | --- |
-| (まだありません) | |
+| [Tesseract と Open WebUI の採用](decisions/20261224-manual-ocr-webui.md) | 決定と理由 |
+| [マニュアル支援システム](references/manual-ocr-webui.md) | 要件、試作版の構成、検証範囲と出典 |
