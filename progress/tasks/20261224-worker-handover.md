@@ -48,6 +48,11 @@ GitHub だけで保存範囲と再開点が分かるようにする。手順・�
 - 合成用 git init --bare、A で未完成の入力と進捗を commit・push、B で git clone --no-local、cmp と grep で入力・未検証・保存未実装・次の試験を特定。B の追加 push 後 A の古い git push は期待通り拒否。git ls-remote が B の先端と一致。別マシン、突然の実切断、秘密検出の網羅性は未検証。
 - 当記録のみ更新。案作成時の末尾空行エラーは差分の文脈行数を修正し解消。人間が専用枝への反映を承認。次は3原稿の適用と最終確認。main は承認外。
 
+### 2026-12-24 03:50 UTC [codex] 承認済みの中断対策を専用枝に適用
+- 前回確認 e00c2cd4d3b405de12c447bfdf4b267b7c5277b9 は origin/codex/worker-handover と一致。今回分は送信前。次の照合は git ls-remote origin refs/heads/codex/worker-handover と git rev-parse HEAD。
+- README.md に全 AI の保存義務、progress/README.md に全枝取得・中断・復帰・失敗対応、progress/TEMPLATE.md に開始と工程の証拠欄を追加。人間の明示承認に従い git apply し重複防止のため案ファイルを撤去。git diff --check 成功。
+- 実装済み。次は反映後の全枝・対象ファイル・機密点検と照合。新規不具合なし。main 統合未承認。
+
 ## 連絡
 - 共通ルールの反映は承認待ち。
 
