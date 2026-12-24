@@ -1,7 +1,7 @@
 ---
 status: in_progress
 owner: codex
-updated: 2026-12-24 04:26 UTC
+updated: 2026-12-24 04:27 UTC
 branch: codex/word-images
 ---
 
@@ -29,6 +29,7 @@ branch: codex/word-images
 - 2026-12-24 04:24 UTC [codex] 未完成・画素照合修正。test_word_images で全画素と確認案を照合。前記17件再実行成功。次は画面実装、OCR・画面操作未検証。 前回 fb6219a はリモート一致。今回分は送信後に照合。
 - 2026-12-24 04:26 UTC [codex] 未完成・画像画面。review/ の HTML・CSS・JS と word_review に画像タブ、検索、比較、拡大、取消と質問を追加。node --check review/review.js と CHROMIUM_PATH=/usr/bin/chromium .venv/bin/python check_review.py で既存本文操作2幅成功。次は画像ブラウザ試験。 前回 ead6ec8 はリモート一致。今回分は送信後に照合。
 - 2026-12-24 04:26 UTC [codex] 画像画面の検証成功。check_word_images.py を追加。workspace/manual-ocr で CHROMIUM_PATH=/usr/bin/chromium .venv/bin/python check_word_images.py は1280・390幅とも OCR「電源ボタンを押す E102」、模擬質問、比較拡大、取消再確認、本文同時保存と画素照合成功。次は回帰試験・説明。実機と実モデルは未検証。 前回 042aa2e はリモート一致。今回分は送信後に照合。
+- 2026-12-24 04:27 UTC [codex] 回帰試験と上限確認。workspace/manual-ocr で .venv/bin/python -m unittest discover は33件成功。確認で追加PNGにより50 MiBを超えた出力が再読込不能になる可能性を発見。次は保存前の拒否と境界試験、手順書。 前回 0f05e27 はリモート一致。今回分は送信後に照合。
 
 ## 連絡
 
