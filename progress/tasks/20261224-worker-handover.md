@@ -19,6 +19,15 @@ GitHub だけで保存範囲と再開点が分かるようにする。手順・�
 ## 記録
 - 2026-12-24 03:48 UTC [codex] 開始。対象の宣言のみ。調査→設計→チェックポイントと再開手順の文書化→合成 Git 検証→レビュー。未実装・未検証。次は全参照と Word の保存範囲を照合。基点は上記。初回 push 前。
 
+### 2026-12-24 03:48 UTC [codex] 調査完了と保存漏れの記録
+- 前回確認 eec7d9a0abd1c821f679c90cd844ad05ecd615e4 は origin/codex/worker-handover と一致。今回分は送信前。次の照合は git ls-remote origin refs/heads/codex/worker-handover と git rev-parse HEAD。
+- git fetch --all --prune だけでは main のみ取得。git fetch origin 'refs/heads/*:refs/remotes/origin/*' で全6枝を確認。進行中の Word と対象は重複しない。共通資料の統合時は他枝の README と資料一覧の追加を維持する。
+- git diff --stat a848b41 c255a3f は progress/tasks/20261224-word-images.md 追加のみ。codex/word-images 先端 c255a3f89ca8ab7c2047a901ca089118171e116c。git ls-remote の PR は基盤の #1 のみ。手元に該当 stash・パッチなし。旧環境は取得不能、消失は断定不可。
+- 既存の読取 OCR、本文の承認・別名保存、test_word.py の8テスト定義を確認。添付とチャットの画像保存等16件・両画面幅の成功は未検証。アプリ試験未実行。差し替え追加分はこの差分にない。
+- Word 再開時は旧環境の差分を人間に確認し、復旧・再実装の許可後、不足分だけ対応。同一画像の配置識別、他配置・ヘッダー・枠維持と透明余白、一覧・OCR検索・選択画像の模擬AI質問と空送信防止、比較拡大・取消・承認再確認・本文同時別名保存を合成資料で再検証。原本、画素、PC・携帯幅、操作説明も確認。担当交代なし。
+- 変更は当記録のみ。次は取得漏れを防ぐ手順設計。資料作成・模擬検証は未着手。
+
+
 ## 連絡
 - 共通ルールの反映は承認待ち。
 
