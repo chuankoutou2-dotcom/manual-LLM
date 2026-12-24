@@ -20,13 +20,15 @@ PIC = "{http://schemas.openxmlformats.org/drawingml/2006/picture}"
 def placements(root, archive, parse):
     if RELS not in archive.namelist():
         return
+    names = set(archive.namelist())
     links = {}
     for link in parse(archive.read(RELS)):
         target = link.get("Target", "")
         path = target[1:] if target.startswith("/") else "word/" + target
         if (link.get("Type", "").endswith("/image") and link.get("TargetMode", "Internal") == "Internal"
-                and path.startswith("word/media/") and ".." not in path and path in archive.NameToInfo):
-            links[link.get("Id")] = path
+                and path.startswith("word/media/") and ".." not in path and path in names):
+            if link.get("Id"):
+                links[link.get("Id")] = path
     number = 0
     for paragraph, p in enumerate(root.iter(WORD + "p"), 1):
         for drawing in p.findall(f"{WORD}r/{WORD}drawing"):

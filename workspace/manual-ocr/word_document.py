@@ -129,6 +129,8 @@ def _render(raw, edits, images):
             for name in changed.keys() - set(original.namelist()):
                 edited.writestr(name, changed[name])
         data = output.getvalue()
+        if len(data) > MAX_BYTES:
+            raise ValueError("編集後の文書が50 MiBを超えます。差し替え画像を小さくしてください。")
         with ZipFile(BytesIO(data)) as copy:
             if set(copy.namelist()) != set(original.namelist()) | changed.keys() or any(
                 copy.read(name) != (changed[name] if name in changed else original.read(name))
