@@ -1,7 +1,7 @@
 ---
-status: done
+status: in_progress
 owner: codex
-updated: 2026-12-24 00:46 UTC
+updated: 2026-12-24 01:04 UTC
 branch: codex/manual-ocr-webui
 ---
 
@@ -14,6 +14,8 @@ branch: codex/manual-ocr-webui
 - [x] クラウドで Open WebUI のモデル一覧と振り分けを検証する。
 - [x] 仕様、未検証事項、Windows への導入保留を明記する。
 
+- [ ] 公式ページで配布情報を照合し、設計書の未確認事項を更新する。
+
 ## 触る範囲
 
 - `workspace/manual-ocr/`、`README.md` の前提表、`docs/` の関連文書、この進捗ファイル
@@ -25,6 +27,8 @@ branch: codex/manual-ocr-webui
 - 2026-12-24 00:42 UTC [codex] 配布情報の取得は中継時の HTTP 403 で未完了。配布物の版・ライセンスは未照合。モデル本体は未取得。
 - 2026-12-24 00:44 UTC [codex] クラウドの workspace/manual-ocr で `.venv/bin/python -m unittest -v` は8件成功。`.venv/bin/python check_models.py` で Open WebUI 0.14.3 と模擬 Ollama の間のモデル一覧、初期選択、画像と文章の送信先を確認。実モデルによる推論は未検証。
 - 2026-12-24 00:46 UTC [codex] `.venv/bin/python check_webui.py` でモデル接続なしでも DOCX・PDF・PNG の取り込みを確認。文書の相対リンクと git diff --check を確認。
+
+- 2026-12-24 01:04 UTC [codex] 利用者による通信設定の適用後、保留していた公式配布情報の確認を再開。今回の更新は `docs/references/manual-ocr-webui.md` とこの記録に限定。
 
 ## 連絡
 
