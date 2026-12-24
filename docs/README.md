@@ -11,4 +11,7 @@
 
 | ファイル | 内容 |
 | --- | --- |
-| (まだありません) | |
+| [Tesseract と Open WebUI の採用](decisions/20261224-manual-ocr-webui.md) | 決定と理由 |
+| [マニュアル支援システム](references/manual-ocr-webui.md) | 要件、試作版の構成、検証範囲と出典 |
+| [2モデルの使い分け](decisions/20261224-qwen-models.md) | 画像の確認と文章の校正、導入保留 |
+| [作業者の引き継ぎ](references/worker-handover.md) | 保存確認と再開の手順 |
