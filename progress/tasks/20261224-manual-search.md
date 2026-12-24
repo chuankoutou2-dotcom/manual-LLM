@@ -1,7 +1,7 @@
 ---
 status: in_progress
 owner: codex
-updated: 2026-12-24 01:15 UTC
+updated: 2026-12-24 01:21 UTC
 branch: codex/manual-search
 ---
 
@@ -10,9 +10,9 @@ branch: codex/manual-search
 ## 目的と完成条件
 
 - 目的: 画像入り資料の読み取り試作に、指定フォルダーの資料を根拠に回答する機能を追加する。
-- [ ] 資料名とページ・段落・スライド番号を示し、該当なしも扱う。
-- [ ] モデルなしで検索でき、接続時は関連箇所と質問をローカルの文章用モデルに渡せる。
-- [ ] 合成資料と模擬 Ollama を使い、実際の Open WebUI 経由で検証する。
+- [x] 資料名とページ・段落・スライド番号を示し、該当なしも扱う。
+- [x] モデルなしで検索でき、接続時は関連箇所と質問をローカルの文章用モデルに渡せる。
+- [x] 合成資料と模擬 Ollama を使い、実際の Open WebUI 経由で検証する。
 - [ ] 使い方、制約、未検証の事項を引き継ぐ。
 
 ## 触る範囲
@@ -22,6 +22,9 @@ branch: codex/manual-search
 ## 記録
 
 - 2026-12-24 01:15 UTC [codex] 手元とリモートの進捗を確認。競合する作業なし。既存の codex/manual-ocr-webui の 897be3c から分岐。
+- 2026-12-24 01:21 UTC [codex] workspace/manual-ocr で `.venv/bin/python -m unittest -v` は16件すべて成功。範囲外リンク、壊れたファイル、誤った出典、型番の部分一致、再読み込みを含む。`uv pip check --python .venv/bin/python` は依存関係に不整合なし。
+- 2026-12-24 01:21 UTC [codex] `.venv/bin/python check_search.py` は検索のみと模擬回答ありの両方で成功。Open WebUI 0.14.3 のチャット API で「Ｅ１０２ の対処方法を教えて」に対し、合成 Word 段落2・PowerPoint スライド1・PDF 1ページの画像内から「電源ボタンを押す E102」を取得。「エラー E999 の手順を教えて」は該当なし。模擬 Ollama にはヒット時だけ質問と関連本文を渡した。
+- 2026-12-24 01:21 UTC [codex] `.venv/bin/python check_webui.py` と `.venv/bin/python check_models.py` も成功。DOCX・PDF・PNG・PPTX を取り込み、模擬接続時の2モデルの選択と転送を確認。
 
 ## 連絡
 

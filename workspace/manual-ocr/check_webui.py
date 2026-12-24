@@ -9,8 +9,9 @@ import time
 import requests
 
 from reader import check_languages
-from start_ui import local_reader, ui_command
+from start_ui import local_reader, local_search, ui_command
 from test_reader import sample_image, sample_docx, sample_pdf
+from test_search import sample_slides
 
 
 def check(client, base):
@@ -21,6 +22,9 @@ def check(client, base):
          ["初期設定の手順", "段落2 画像1", "資料番号 A37"]),
         ("試験.pdf", sample_pdf(image), "application/pdf", ["p.1 OCR", "Manual page 2", "p.2 OCR"]),
         ("試験.png", image, "image/png", ["画像 OCR"]),
+        ("試験.pptx", sample_slides(image),
+         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+         ["スライド1 画像1", "スライド2 本文", "主電源"]),
     ]
     for name, data, mime, markers in cases:
         response = client.post(base + "/api/v1/files/?process_in_background=false",
@@ -35,15 +39,17 @@ def check(client, base):
         print(name, "OK")
 
 
-def main(check_models=None):
+def main(check_models=None, index=None, check_search=None):
     check_languages()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     base = f"http://127.0.0.1:{port}"
-    with tempfile.TemporaryDirectory() as tmp, local_reader() as (url, key), requests.Session() as client:
+    ollama = check_models is not None
+    with (tempfile.TemporaryDirectory() as tmp, local_reader() as (url, key),
+          local_search(index, ollama) as search, requests.Session() as client):
         client.trust_env = False
-        command, env = ui_command(Path(tmp), url, key, port, ollama=check_models is not None)
+        command, env = ui_command(Path(tmp), url, key, port, ollama=ollama, search=search)
         email = "test@example.org"
         password = secrets.token_urlsafe(30) + "aA1!"
         env.update(WEBUI_ADMIN_EMAIL=email, WEBUI_ADMIN_PASSWORD=password)
@@ -70,6 +76,8 @@ def main(check_models=None):
             check(client, base)
             if check_models is not None:
                 check_models(client, base)
+            if check_search:
+                check_search(client, base)
         finally:
             process.terminate()
             try:

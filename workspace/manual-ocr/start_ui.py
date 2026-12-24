@@ -13,23 +13,31 @@ from threading import Thread
 from urllib.parse import unquote
 
 import local_models
-from reader import MAX_BYTES, check_languages, extract
+import manual_search
+from reader import EXTENSIONS, MAX_BYTES, check_languages, extract
 
 
-class LocalReader(BaseHTTPRequestHandler):
+class LocalHandler(BaseHTTPRequestHandler):
     timeout = 30
 
     def log_message(self, *args):
         # ファイル名や文書の内容を記録しない。
         pass
 
-    def do_PUT(self):
-        if self.path != "/process":
-            self.send_error(404)
-            return
+    def parse_request(self):
+        if not super().parse_request():
+            return False
         auth = self.headers.get("Authorization", "").encode()
         if not secrets.compare_digest(auth, self.server.authorization):
             self.send_error(403)
+            return False
+        return True
+
+
+class LocalReader(LocalHandler):
+    def do_PUT(self):
+        if self.path != "/process":
+            self.send_error(404)
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
@@ -54,10 +62,85 @@ class LocalReader(BaseHTTPRequestHandler):
         self.wfile.write(result)
 
 
+SEARCH_ID = "manual-search:local"
+
+
+class LocalSearch(LocalHandler):
+    """Open WebUI のモデル選択欄に、ローカル検索の入口を追加する。"""
+    def reply(self, *records, stream=False):
+        body = b"".join(json.dumps(item).encode() + b"\n" for item in records)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson" if stream else "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/api/tags":
+            self.reply({"models": [{"model": SEARCH_ID, "name": "資料検索"}]})
+        elif self.path == "/api/ps":
+            self.reply({"models": []})
+        else:
+            self.send_error(404)
+
+    def do_POST(self):
+        if self.path not in {"/api/show", "/api/chat"}:
+            self.send_error(404)
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 1024 * 1024:
+                self.send_error(413)
+                return
+            payload = json.loads(self.rfile.read(size))
+            if not isinstance(payload, dict) or payload.get("model", payload.get("name")) != SEARCH_ID:
+                self.send_error(400)
+                return
+            if self.path == "/api/show":
+                self.reply({"capabilities": ["completion"], "details": {}, "model_info": {}})
+                return
+            messages = payload["messages"]
+            last = messages[-1]
+            if last["role"] != "user" or not isinstance(last["content"], str) or last.get("images"):
+                raise ValueError
+        except (ValueError, TypeError, KeyError, IndexError):
+            self.send_error(400)
+            return
+        text = manual_search.answer(self.server.index, last["content"], self.server.generate)
+        stream = payload.get("stream", True)
+        reply = {"model": SEARCH_ID, "message": {"role": "assistant", "content": text}, "done": not stream}
+        if stream:
+            end = {"model": SEARCH_ID, "message": {"role": "assistant", "content": ""},
+                   "done": True, "done_reason": "stop"}
+            self.reply(reply, end, stream=True)
+        else:
+            self.reply(reply)
+
+
+def enable_search(env, url, key):
+    urls = [env["OLLAMA_BASE_URL"]] if "OLLAMA_BASE_URL" in env else []
+    configs = json.loads(env.get("OLLAMA_API_CONFIGS", "{}"))
+    configs[str(len(urls))] = {"model_ids": [SEARCH_ID], "key": key}
+    order = json.loads(env.get("MODEL_ORDER_LIST", "[]"))
+    env.update(
+        ENABLE_OLLAMA_API="true",
+        OLLAMA_BASE_URLS=";".join([*urls, url]),
+        OLLAMA_API_CONFIGS=json.dumps(configs),
+        MODEL_ORDER_LIST=json.dumps([*order, SEARCH_ID]),
+        DEFAULT_MODELS=env.get("DEFAULT_MODELS", SEARCH_ID),
+        # 補助的な自動リクエストを資料への質問として扱わない。
+        ENABLE_TITLE_GENERATION="false",
+        ENABLE_TAGS_GENERATION="false",
+        ENABLE_FOLLOW_UP_GENERATION="false",
+    )
+
+
 @contextmanager
-def local_reader():
+def local_service(handler, index=None, generate=False):
     # PDFium は複数のスレッドで同時に呼ばない。読み取り要求を順番に処理する。
-    with HTTPServer(("127.0.0.1", 0), LocalReader) as server:
+    with HTTPServer(("127.0.0.1", 0), handler) as server:
+        server.index = index
+        server.generate = generate
         key = secrets.token_urlsafe(32)
         server.authorization = f"Bearer {key}".encode()
         thread = Thread(target=server.serve_forever, daemon=True)
@@ -69,7 +152,20 @@ def local_reader():
             thread.join()
 
 
-def ui_command(state, url, key, port, ollama=False):
+def local_reader():
+    return local_service(LocalReader)
+
+
+@contextmanager
+def local_search(index, generate=False):
+    if index is None:
+        yield None
+    else:
+        with local_service(LocalSearch, index, generate) as endpoint:
+            yield endpoint
+
+
+def ui_command(state, url, key, port, ollama=False, search=None):
     exe = shutil.which("open-webui", path=str(Path(sys.executable).parent))
     if not exe:
         sys.exit("Open WebUI の仮想環境の Python で起動してください。")
@@ -105,17 +201,20 @@ def ui_command(state, url, key, port, ollama=False):
         CONTENT_EXTRACTION_ENGINE="external",
         EXTERNAL_DOCUMENT_LOADER_URL=url,
         EXTERNAL_DOCUMENT_LOADER_API_KEY=key,
-        ALLOWED_FILE_EXTENSIONS="docx,pdf,png,jpg,jpeg",
+        ALLOWED_FILE_EXTENSIONS=",".join(ext[1:] for ext in EXTENSIONS),
         FILE_MAX_SIZE="50",
     )
     if ollama:
         env.update(local_models.settings())
+    if search:
+        enable_search(env, *search)
     return [exe, "serve", "--host", "127.0.0.1", "--port", str(port)], env
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ollama", action="store_true", help="同じ PC の Ollama を使う")
+    parser.add_argument("--documents", type=Path, help="検索する資料フォルダー（直下のみ）")
     args = parser.parse_args()
     try:
         check_languages()
@@ -123,10 +222,17 @@ if __name__ == "__main__":
         sys.exit(f"Tesseract と jpn・eng の設定を確認してください。{error}")
     try:
         state = Path(__file__).resolve().parent / "private" / "ui"
-        with local_reader() as (url, key):
-            command, env = ui_command(state, url, key, 8080, args.ollama)
+        index = None
+        if args.documents:
+            print("指定された資料を読み取っています。", flush=True)
+            index = manual_search.Index(args.documents)
+            print(f"検索対象 {index.files} 件、読み取り不可 {len(index.skipped)} 件", flush=True)
+            for name, reason in index.skipped:
+                print(f"除外 {name!r} ({reason})")
+        with local_reader() as (url, key), local_search(index, args.ollama) as search:
+            command, env = ui_command(state, url, key, 8080, args.ollama, search)
             sys.exit(subprocess.call(command, env=env, cwd=state))
-    except ValueError as error:
+    except (ValueError, OSError) as error:
         sys.exit(str(error))
     except KeyboardInterrupt:
         pass

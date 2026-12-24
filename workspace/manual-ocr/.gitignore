@@ -7,3 +7,4 @@ tessdata/
 *.jpg
 *.jpeg
 .webui_secret_key
+*.pptx

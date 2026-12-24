@@ -38,20 +38,24 @@ class TestOllama(BaseHTTPRequestHandler):
             self.reply({"capabilities": caps})
         elif self.path == "/api/chat":
             self.server.calls.append(data)
+            content = "test " + model
+            if data.get("format"):
+                content = json.dumps({"answer": "電源ボタンを押してください。", "sources": [1]})
             self.reply({"model": model, "done": True,
-                        "message": {"role": "assistant", "content": "test " + model}})
+                        "message": {"role": "assistant", "content": content}})
         else:
             self.send_error(404)
 
 
-def verify(client, base, calls):
+def verify(client, base, calls, search=False):
     config = client.get(base + "/api/config", timeout=10).json()
     models = client.get(base + "/api/models", timeout=15).json()["data"]
     ids = [model["id"] for model in models]
-    if ids != ["qwen3-vl:8b", "qwen3:14b"] or config["default_models"] != ids[0]:
+    expected = ["qwen3-vl:8b", "qwen3:14b"]
+    if ids != expected + (["manual-search:local"] if search else []) or config["default_models"] != ids[0]:
         raise ValueError(f"モデルの一覧または初期選択が異なります {ids}")
     image = b64encode(sample_image()).decode()
-    for model in ids:
+    for model in expected:
         content = "文章を校正してください"
         if model == "qwen3-vl:8b":
             content = [{"type": "text", "text": "画像を説明してください"},
@@ -61,21 +65,37 @@ def verify(client, base, calls):
         response.raise_for_status()
         if response.json()["choices"][0]["message"]["content"] != "test " + model:
             raise ValueError("選択したモデルからの応答を確認できません。")
-    if [call["model"] for call in calls] != ids:
+    if [call["model"] for call in calls] != expected:
         raise ValueError("想定外のモデル呼び出しがありました。")
     if calls[0]["messages"][-1].get("images") != [image] or calls[1]["messages"][-1].get("images"):
         raise ValueError("画像の受け渡しが想定と異なります。")
     print("モデル一覧、初期選択、画像と文章の送信先 OK")
 
 
-if __name__ == "__main__":
+def main(index=None, check_search=None):
     with ThreadingHTTPServer(("127.0.0.1", 0), TestOllama) as server:
         server.calls = []
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             with patch.object(local_models, "PORT", server.server_port):
-                check_webui.main(lambda client, base: verify(client, base, server.calls))
+                check_webui.main(
+                    lambda client, base: verify(client, base, server.calls, index is not None),
+                    index, check_search,
+                )
+                if index is not None:
+                    if len(server.calls) != 3:
+                        raise ValueError("モデルの呼び出し数が異なります。")
+                    request = server.calls[-1]
+                    prompt = json.loads(request["messages"][-1]["content"])
+                    if (request["model"] != local_models.TEXT or "E102" not in prompt["資料"]["1"]
+                            or "サンプル以外" in str(prompt) or "A37" in str(prompt)):
+                        raise ValueError("検索結果の転送内容が異なります。")
+                    print("Qwen3 14B への候補本文だけの転送 OK")
         finally:
             server.shutdown()
             thread.join()
+
+
+if __name__ == "__main__":
+    main()
