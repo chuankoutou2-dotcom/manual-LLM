@@ -1,0 +1,4 @@
+open-webui==0.14.3
+pypdfium2==5.13.0
+Pillow==13.0.0
+defusedxml==0.7.1

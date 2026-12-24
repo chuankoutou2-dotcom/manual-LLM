@@ -1,0 +1,9 @@
+private/
+tessdata/
+*.traineddata
+*.docx
+*.pdf
+*.png
+*.jpg
+*.jpeg
+.webui_secret_key
