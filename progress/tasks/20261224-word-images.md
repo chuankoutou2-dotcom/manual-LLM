@@ -1,7 +1,7 @@
 ---
 status: in_progress
 owner: codex
-updated: 2026-12-24 04:22 UTC
+updated: 2026-12-24 04:24 UTC
 branch: codex/word-images
 ---
 
@@ -24,6 +24,7 @@ branch: codex/word-images
 - 2026-12-24 01:40 UTC [codex] 手元とリモート各ブランチで競合する作業がないことを確認。Word の校正版 a848b41 から分岐。
 - 2026-12-24 04:22 UTC [codex] 再実装開始。人間の指示で同じ担当・範囲を継続。旧差分は回収不能。本文校正に依存。次は保存処理調査→配置別編集→画面→合成文書の単体・ブラウザ試験。未実装・未検証。Windows、実資料、main は対象外。 前回 c255a3f はリモート一致。今回分は送信後に照合。
 - 2026-12-24 04:22 UTC [codex] 調査・設計完了。word_document の承認案に配置別 PNG を保持し、既存の画像部品を残して新しい関連を選択箇所だけに設定する。reader と local_models を再利用。次は保存と API、画面・試験は未着手。 前回 01e18a4 はリモート一致。今回分は送信後に照合。
+- 2026-12-24 04:24 UTC [codex] 未完成・配置別保存。word_images.py で配置と余白処理、word_document.py で承認と関連追加。workspace/manual-ocr で .venv/bin/python -m unittest test_word test_review は依存不足を解消後12件成功。次は API と画面。画像保存は未検証。 前回 a6ccda3 はリモート一致。今回分は送信後に照合。
 
 ## 連絡
 

@@ -9,6 +9,7 @@ from zipfile import BadZipFile, ZipFile
 
 from lxml import etree
 
+import word_images as pictures
 from reader import MAX_BYTES, WORD
 
 PART = "word/document.xml"
@@ -110,25 +111,28 @@ def _replace(nodes, before, after):
             node.set(SPACE, "preserve")
 
 
-def _render(raw, edits):
+def _render(raw, edits, images):
     root = _document(raw)
     paragraphs = _editable(root)
     for number, after in edits.items():
         nodes, before, _ = paragraphs[number]
         _replace(nodes, before, after)
-    xml = etree.tostring(root, encoding="UTF-8", xml_declaration=True, standalone=True)
     output = BytesIO()
     with ZipFile(BytesIO(raw)) as original:
+        changed = pictures.parts(root, original, images, _xml)
+        changed[PART] = etree.tostring(root, encoding="UTF-8", xml_declaration=True, standalone=True)
         with ZipFile(output, "w") as edited:
             for entry in original.infolist():
-                # ZIP の展開先を作らず、画像・スタイル等は内容を変えずに複製する。
-                edited.writestr(entry.filename,
-                                xml if entry.filename == PART else original.read(entry),
-                                compress_type=entry.compress_type)
+                name = entry.filename
+                payload = changed[name] if name in changed else original.read(entry)
+                edited.writestr(name, payload, compress_type=entry.compress_type)
+            for name in changed.keys() - set(original.namelist()):
+                edited.writestr(name, changed[name])
         data = output.getvalue()
         with ZipFile(BytesIO(data)) as copy:
-            if original.namelist() != copy.namelist() or any(
-                original.read(name) != copy.read(name) for name in original.namelist() if name != PART
+            if set(copy.namelist()) != set(original.namelist()) | changed.keys() or any(
+                copy.read(name) != (changed[name] if name in changed else original.read(name))
+                for name in copy.namelist()
             ):
                 raise ValueError("画像や関連ファイルの照合に失敗しました。")
     actual = _editable(_document(data))
@@ -176,6 +180,7 @@ def _write_new(path, data):
 class Proposal:
     token: str
     edits: tuple[tuple[int, str], ...]
+    images: tuple[tuple[int, bytes], ...]
     backup: Path
     output: Path
 
@@ -189,7 +194,9 @@ class Review:
         root = _document(self.raw)
         self.items = {n: {"number": n, "text": content, "table": table}
                       for n, (_, content, table) in _editable(root).items()}
-        if not self.items:
+        with ZipFile(BytesIO(self.raw)) as archive:
+            self.images = {n: item for n, _, item in pictures.placements(root, archive, _xml)}
+        if not self.items and not self.images:
             raise ValueError("編集可能な段落がありません。")
         self.pending = None
 
@@ -197,10 +204,12 @@ class Review:
         if _read(self.path) != self.raw:
             raise ValueError("確認中に原本が変更されました。保存せず終了し、原本を開き直してください。")
 
-    def preview(self, changes):
+    def preview(self, changes, images=None):
         self.pending = None
         self._check_original()
-        if not isinstance(changes, dict) or not changes:
+        if images is None:
+            images = {}
+        if not isinstance(images, dict) or not isinstance(changes, dict) or not (changes or images):
             raise ValueError("変更箇所を指定してください。")
         differences = []
         edits = {}
@@ -218,7 +227,22 @@ class Review:
             differences.append({"number": n, "parts": [
                 [before[a:b], text[c:d]] for _, a, b, c, d in _diff(before, text)
             ]})
-        if not edits:
+        replacements = {}
+        comparisons = []
+        for key, value in images.items():
+            if not isinstance(key, str) or not key.isdecimal() or len(key) > 9 or str(int(key)) != key:
+                raise ValueError("画像番号が不正です。")
+            n = int(key)
+            before = pictures.original(self, n)
+            before.thumbnail((1400, 1400))
+            replacement = pictures.fit(self.images[n], value)
+            if sum(map(len, replacements.values())) + len(replacement) > 24 * 1024**2:
+                raise ValueError("画像の合計が大きすぎます。")
+            replacements[n] = replacement
+            comparisons.append(dict(number=n, paragraph=self.images[n]["paragraph"],
+                                    before=pictures.encoded(pictures.png(before)),
+                                    after=pictures.encoded(replacement)))
+        if not edits and not replacements:
             raise ValueError("変更がありません。")
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
         name = f"{self.path.stem}_{stamp}"
@@ -226,8 +250,8 @@ class Review:
         output = self.path.parent / "outputs" / f"{name}_編集済み.docx"
         for target in (backup, output):
             _local(target)
-        self.pending = Proposal(secrets.token_urlsafe(32), tuple(edits.items()), backup, output)
-        return {"token": self.pending.token, "changes": differences,
+        self.pending = Proposal(secrets.token_urlsafe(32), tuple(edits.items()), tuple(replacements.items()), backup, output)
+        return {"token": self.pending.token, "changes": differences, "images": comparisons,
                 "original": str(self.path), "backup": str(backup), "output": str(output)}
 
     def finish(self, token, approve):
@@ -242,10 +266,10 @@ class Review:
             _local(target)
             if target.exists():
                 raise ValueError("保存先に同名のファイルがあります。上書きしません。")
-        edited = _render(self.raw, dict(plan.edits))
+        edited = _render(self.raw, dict(plan.edits), dict(plan.images))
         self._check_original()
         _write_new(plan.backup, self.raw)
         self._check_original()
         _write_new(plan.output, edited)
-        return {"saved": True, "count": len(plan.edits),
+        return {"saved": True, "count": len(plan.edits) + len(plan.images),
                 "backup": str(plan.backup), "output": str(plan.output)}
