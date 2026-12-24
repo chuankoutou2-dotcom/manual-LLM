@@ -1,7 +1,7 @@
 ---
 status: in_progress
 owner: codex
-updated: 2026-12-24 03:48 UTC
+updated: 2026-12-24 03:49 UTC
 branch: codex/worker-handover
 started: 2026-12-24 03:48 UTC
 base: 151c7cdce0029859f16b1cb9697612c46d5fdfd9
@@ -32,6 +32,10 @@ GitHub だけで保存範囲と再開点が分かるようにする。手順・�
 - 前回確認 8d70ec8919c56575e90e7a72479690093c3ec760 は origin/codex/worker-handover と一致。今回分は送信前。次の照合は git ls-remote origin refs/heads/codex/worker-handover と git rev-parse HEAD。
 - 当記録に設計を追記。既存タスクを唯一の進捗源にし、開始情報と工程別の追記を分離。自コミットの ID は次回記録し、最新分はリモートで照合。単一枝取得環境でも全枝を明示取得する。
 - 作業中は文書準備。次は人間用資料と改訂案。未着手は別 clone と拒否の模擬試験。設計段階のため試験コマンドなし。新たな不具合なし。承認前の正本変更禁止。
+
+### 2026-12-24 03:49 UTC [codex] 人間向け引き継ぎ資料を追加
+- 前回確認 34f791e810129c3622b6bdaa0bc3a07dc5b7e27e は origin/codex/worker-handover と一致。今回分は送信前。次の照合は git ls-remote origin refs/heads/codex/worker-handover と git rev-parse HEAD。
+- docs/references/worker-handover.md と docs/README.md に再開用の依頼文・保存確認・承認と事故対応を追加。次は規則改訂案。資料は作成済み、リンクと再開試験は未実行。新規不具合なし。変動情報はタスクのみで管理。
 
 ## 連絡
 - 共通ルールの反映は承認待ち。
