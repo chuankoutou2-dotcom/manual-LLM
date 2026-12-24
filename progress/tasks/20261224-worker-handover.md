@@ -1,7 +1,7 @@
 ---
-status: review
+status: done
 owner: codex
-updated: 2026-12-24 03:51 UTC
+updated: 2026-12-24 04:38 UTC
 branch: codex/worker-handover
 started: 2026-12-24 03:48 UTC
 base: 151c7cdce0029859f16b1cb9697612c46d5fdfd9
@@ -58,6 +58,8 @@ GitHub だけで保存範囲と再開点が分かるようにする。手順・�
 - 当タスクのみレビュー待ちに更新。git diff --check origin/main HEAD 成功。git diff --exit-code で workspace、outputs、AI 入口3件の変更なし。git ls-remote で main と Word の先端不変。Python で変更6件が Markdown のみ、相対リンク切れと代表的な鍵パターンなしを確認。目視でも禁止資料なし。
 - 作業範囲内の未実装・進行中・未解決不具合なし。実機・別アカウント・自動保存保証は対象外。次は人間のレビュー。統合まで他枝には適用されない。
 
+- 2026-12-24 04:38 UTC [codex] 依頼者の main 統合指示に基づき統合版 7fb6c89（リモート一致）を検証。詳細は 20261224-integration.md。
+
 ## 連絡
 - 反映承認は下記引き継ぎを参照。
 - 共通ルールの反映は承認待ち。
@@ -66,3 +68,5 @@ GitHub だけで保存範囲と再開点が分かるようにする。手順・�
 - 最後の記録とリモート先端を照合。未保存差分の存在は断定しない。
 - 2026-12-24 03:51 UTC [codex → 人間] 専用枝への反映承認済み。main への統合は別途判断をお願いします。
 - 残作業はレビュー。次は git diff origin/main...origin/codex/worker-handover で文書6件を確認。他枝との統合時は各枝の前提と資料一覧を保持。Word の復旧は別案件。
+
+- 2026-12-24 04:38 UTC 統合試験完了。従来の承認待ちは解除。main 反映は git merge-base --is-ancestor 7fb6c89 origin/main で取得後に確認。Windows と実モデルは別途許可後。

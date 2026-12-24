@@ -1,7 +1,7 @@
 ---
-status: review
+status: done
 owner: codex
-updated: 2026-12-24 04:28 UTC
+updated: 2026-12-24 04:38 UTC
 branch: codex/word-images
 ---
 
@@ -34,6 +34,8 @@ branch: codex/word-images
 - 2026-12-24 04:28 UTC [codex] 操作手順を整備。workspace/manual-ocr/README.md と docs/references/manual-ocr-webui.md に手順・対応形式・元画像残存の注意を追加。画像のみの合成文書を .venv/bin/python の Playwright で390幅・AIなしで別名保存成功。次は最終ブラウザ再試験。 前回 483b022 はリモート一致。今回分は送信後に照合。
 - 2026-12-24 04:28 UTC [codex] 再実装完了・レビュー待ち。最終版で workspace/manual-ocr から CHROMIUM_PATH=/usr/bin/chromium を設定し .venv/bin/python check_review.py と .venv/bin/python check_word_images.py が各1280・390幅で成功。進捗のみ更新。未検証は引き継ぎ欄参照。 前回 2a96f83 はリモート一致。今回分は送信後に照合。
 
+- 2026-12-24 04:38 UTC [codex] 依頼者の main 統合指示に基づき統合版 7fb6c89（リモート一致）を検証。詳細は 20261224-integration.md。
+
 ## 連絡
 
 - 2026-12-24 01:40 UTC [codex] Windows PC への導入は利用者の指示まで保留。クラウドで合成資料と模擬 AI を使う。
@@ -49,3 +51,5 @@ branch: codex/word-images
 - クラウドで合成文書の実装・検証と操作説明を完了。担当者の指示による再実装で、旧環境のコードは未回収。
 - 次は人間のレビュー。許可後に Windows 版 Word で改ページや枠を確認し、実モデルで質問を検証する。未承認の導入や main 統合はしない。
 - 元画像の部品は編集後も残る。機密情報の消去用途には使えない。
+
+- 2026-12-24 04:38 UTC 統合試験完了。従来の承認待ちは解除。main 反映は git merge-base --is-ancestor 7fb6c89 origin/main で取得後に確認。Windows と実モデルは別途許可後。

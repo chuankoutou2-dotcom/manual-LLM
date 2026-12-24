@@ -1,9 +1,9 @@
 ---
-status: in_progress
+status: done
 owner: codex
 branch: codex/integrate-word-handover
 started: 2026-12-24 04:37 UTC
-updated: 2026-12-24 04:37 UTC
+updated: 2026-12-24 04:38 UTC
 base: a37c882d63a1248a9c3e4cd50c32c374866e919c
 ---
 
@@ -20,8 +20,14 @@ README.md、docs/README.md、引き継ぎ資料、progress/ の規則とタス�
 
 - 2026-12-24 04:37 UTC [codex] 68566b6 の push 一致確認後、資料一覧の競合を双方の項目を保持して解消。アプリ差分なし。次は回帰試験。
 
+- 2026-12-24 04:38 UTC [codex] 依頼者の main 統合指示に基づき統合版 7fb6c89（リモート一致）を検証。詳細は 20261224-integration.md。
+
+- 2026-12-24 04:38 UTC [codex] workspace/manual-ocr で .venv/bin/python -m unittest discover は34件成功。CHROMIUM_PATH=/usr/bin/chromium で .venv/bin/python check_review.py と .venv/bin/python check_word_images.py は各1280・390幅成功。実OCR・模擬AI。README 2件のリンクと git diff --check 成功。Open WebUI 本体の結合試験は依存未導入のため今回未実行。次はマージと照合。
+
 ## 連絡
 - 承認の根拠は依頼者のマージ実行指示。人間自身の詳細レビュー実施は未確認。
 
 ## 引き継ぎ
 - 統合枝でテストし、main に先行変更がある場合は停止して差分を確認。
+
+- 2026-12-24 04:38 UTC 統合試験完了。従来の承認待ちは解除。main 反映は git merge-base --is-ancestor 7fb6c89 origin/main で取得後に確認。Windows と実モデルは別途許可後。
