@@ -1,7 +1,7 @@
 ---
-status: in_progress
+status: done
 owner: codex
-updated: 2026-12-24 00:40 UTC
+updated: 2026-12-24 00:46 UTC
 branch: codex/manual-ocr-webui
 ---
 
@@ -10,9 +10,9 @@ branch: codex/manual-ocr-webui
 ## 目的と完成条件
 
 - 目的: 既存の読み取り試作で Qwen3-VL 8B と Qwen3 14B を切り替えられるようにする。
-- [ ] モデルの役割と識別名を設定し、未配置時に自動取得しない。
-- [ ] クラウドで Open WebUI のモデル一覧と振り分けを検証する。
-- [ ] 仕様、未検証事項、Windows への導入保留を明記する。
+- [x] モデルの役割と識別名を設定し、未配置時に自動取得しない。
+- [x] クラウドで Open WebUI のモデル一覧と振り分けを検証する。
+- [x] 仕様、未検証事項、Windows への導入保留を明記する。
 
 ## 触る範囲
 
@@ -22,12 +22,16 @@ branch: codex/manual-ocr-webui
 
 - 2026-12-24 00:40 UTC [codex] リモートの各ブランチと手元を確認。作業中の他タスクなし。既存の試作と同じ専用ブランチで継続。
 
+- 2026-12-24 00:42 UTC [codex] 配布情報の取得は中継時の HTTP 403 で未完了。配布物の版・ライセンスは未照合。モデル本体は未取得。
+- 2026-12-24 00:44 UTC [codex] クラウドの workspace/manual-ocr で `.venv/bin/python -m unittest -v` は8件成功。`.venv/bin/python check_models.py` で Open WebUI 0.14.3 と模擬 Ollama の間のモデル一覧、初期選択、画像と文章の送信先を確認。実モデルによる推論は未検証。
+- 2026-12-24 00:46 UTC [codex] `.venv/bin/python check_webui.py` でモデル接続なしでも DOCX・PDF・PNG の取り込みを確認。文書の相対リンクと git diff --check を確認。
+
 ## 連絡
 
 - 2026-12-24 00:40 UTC [利用者 → codex] 2モデルの構成を採用。次の明示的な指示まで Windows PC へのインストールは禁止。
 
 ## 引き継ぎ
 
-- 残っていること: 設定、クラウド側での接続確認、使い分けの文書化。
-- 次にすること: 既存の Open WebUI でモデル選択を設定する。
+- 残っていること: 実際の配布物と AI の回答・速度、Windows 上の動作は未確認。
+- 次にすること: 実機への導入は利用者の明示的な指示があるまで保留。main への反映も未承認。
 - 注意点: Windows PC にアクセスしない。モデル本体は取得しない。

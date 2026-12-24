@@ -14,7 +14,18 @@ Word や PDF を添付すると、本文に加えて画像内の日本語と英�
 
 **まずは公開しても問題のない短い資料で試してください。** 文字の読み取りは間違うことがあります。数値・警告・型番は必ず原本を確認してください。図の矢印、配線、アイコンの意味の解釈は対象外です。
 
-## Windows での初回準備
+## 2モデルの使い分け
+
+| Open WebUI での選択 | 向いている作業 |
+| --- | --- |
+| `qwen3-vl:8b`（初期選択） | 画面の画像を添えて、操作位置や表示内容を尋ねる |
+| `qwen3:14b` | 文章を貼り付け、説明文や Word の修正案を作る |
+
+モデルは新しいチャットで1つずつ選びます。画像の説明を文章に仕上げる場合は、説明を自分で確認してから文章用のチャットへコピーします。Word や PDF の添付から自動で渡るのは文字です。図を見せるときは該当箇所の画像を別途添えてください。
+
+## Windows での初回準備（保留中）
+
+**利用者が明示的に指示するまで Windows PC には何もインストールしません。以下は将来の導入時に参照する手順です。**
 
 クラウドの Linux で検証した試作版です。Windows 10 Enterprise での動作は未確認です。社内 PC では管理者の許可と更新状況を確認してください。
 
@@ -45,7 +56,7 @@ uv pip install --python .\.venv\Scripts\python.exe --torch-backend cpu -r requir
 ```
 
 - 起動後、同じ PC のブラウザのアドレス欄に `http://127.0.0.1:8080` と入力します。初回は自分専用の管理者アカウントを作ります。終了は PowerShell で Ctrl+C を押します。
-- この起動方法ではモデルに接続しません。画面の確認用です。別途 Ollama でローカルモデルを用意した後は、一度終了して下のコマンドで起動します。接続先は同じ PC のポート 11434 に限定しています。Ollama 側でもクラウド機能を無効にし、ダウンロード済みのローカルモデルを選んでください。この接続は未検証です。
+- この起動方法ではモデルに接続しません。画面の確認用です。別途 Ollama でローカルモデルを用意した後は、一度終了して下のコマンドで起動します。接続先は同じ PC のポート 11434 に限定しています。Ollama 側でもクラウド機能を無効にし、ダウンロード済みのローカルモデルを選んでください。上記2モデルがそろっていないときは自動で取得せず、起動を中止します。模擬接続で検証しており、実モデルでは未検証です。
 
 ```powershell
 .\.venv\Scripts\python.exe start_ui.py --ollama
@@ -69,10 +80,11 @@ Python 3.12、uv、Tesseract 5、日本語フォント（Windows のメイリオ
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python --torch-backend cpu -r requirements-test.txt
 .venv/bin/python prepare_languages.py
-.venv/bin/python -m unittest -v test_reader
+.venv/bin/python -m unittest -v
 .venv/bin/python check_webui.py
+.venv/bin/python check_models.py
 ```
 
-未対応の拡張子を拒否するテストでは「読み取り失敗 ValueError」が出ます。最後のコマンドは一時環境に Open WebUI を起動し、合成した3形式の資料を API で取り込んで内容と設定を検証し、終了します。実機の Word 操作や AI の回答精度は対象外です。
+未対応の拡張子を拒否するテストでは「読み取り失敗 ValueError」が出ます。`check_webui.py` は一時環境に Open WebUI を起動し、合成した3形式の資料を API で取り込んで内容と設定を検証し、終了します。`check_models.py` ではさらに模擬 Ollama でモデルの初期選択・一覧と画像・文章の転送先を確認します。どちらも実機の Word 操作や AI の回答精度は対象外です。
 
 [要件・設計・出典](../../docs/references/manual-ocr-webui.md)
