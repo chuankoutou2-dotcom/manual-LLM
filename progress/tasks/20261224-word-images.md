@@ -1,7 +1,7 @@
 ---
 status: in_progress
 owner: codex
-updated: 2026-12-24 01:40 UTC
+updated: 2026-12-24 04:22 UTC
 branch: codex/word-images
 ---
 
@@ -22,6 +22,7 @@ branch: codex/word-images
 ## 記録
 
 - 2026-12-24 01:40 UTC [codex] 手元とリモート各ブランチで競合する作業がないことを確認。Word の校正版 a848b41 から分岐。
+- 2026-12-24 04:22 UTC [codex] 再実装開始。人間の指示で同じ担当・範囲を継続。旧差分は回収不能。本文校正に依存。次は保存処理調査→配置別編集→画面→合成文書の単体・ブラウザ試験。未実装・未検証。Windows、実資料、main は対象外。 前回 c255a3f はリモート一致。今回分は送信後に照合。
 
 ## 連絡
 
