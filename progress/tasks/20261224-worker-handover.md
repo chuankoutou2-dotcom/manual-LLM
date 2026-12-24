@@ -42,6 +42,12 @@ GitHub だけで保存範囲と再開点が分かるようにする。手順・�
 - docs/references/worker-handover.patch に README.md、progress/README.md、progress/TEMPLATE.md の改訂案をまとめた。正本は未変更。git apply --check docs/references/worker-handover.patch が成功。承認後のみ適用し、適用済みの案は整理する。
 - 次は合成データで中断・復帰・拒否を検証。実環境間の移行は未検証。新規不具合なし。
 
+### 2026-12-24 03:50 UTC [codex] 中断と競合の模擬検証に合格
+- 前回確認 61cb963c05e33fc036cf29f32d776c741f4e8b51 は origin/codex/worker-handover と一致。今回分は送信前。次の照合は git ls-remote origin refs/heads/codex/worker-handover と git rev-parse HEAD。
+- 61cb963 を GitHub から git clone -b codex/worker-handover で別ディレクトリに取得。git apply docs/references/worker-handover.patch、cmp で3原稿一致、git diff --check 成功。改訂案の全枝コマンドで Word 進行中を検出。grep で次の試験を特定。
+- 合成用 git init --bare、A で未完成の入力と進捗を commit・push、B で git clone --no-local、cmp と grep で入力・未検証・保存未実装・次の試験を特定。B の追加 push 後 A の古い git push は期待通り拒否。git ls-remote が B の先端と一致。別マシン、突然の実切断、秘密検出の網羅性は未検証。
+- 当記録のみ更新。案作成時の末尾空行エラーは差分の文脈行数を修正し解消。人間が専用枝への反映を承認。次は3原稿の適用と最終確認。main は承認外。
+
 ## 連絡
 - 共通ルールの反映は承認待ち。
 
