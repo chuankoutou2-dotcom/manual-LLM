@@ -206,7 +206,7 @@ class Review:
         with ZipFile(BytesIO(self.raw)) as archive:
             self.images = {n: item for n, _, item in pictures.placements(root, archive, _xml)}
         from word_pages import sections
-        self.sections = sections(self.raw)
+        self.sections = sections(self.raw, root)
         if not self.items and not self.images and not self.sections:
             raise ValueError("編集可能な段落がありません。")
         self.pending = None

@@ -15,6 +15,7 @@ import pypdfium2 as pdf
 
 from reader import WORD as W, MAX_BYTES
 from word_document import PART, _document, _xml
+from word_images import WP, A, PIC, R
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ def _level(p, styles):
         seen.add(style)
         definition = styles.get(style)
         name = _value(definition, "name") if definition is not None else ""
-        if re.fullmatch(r"(toc|目次)\s*\d*", name or style, re.I):
+        if re.fullmatch(r"(?:toc|目次)\s*(?:\d+|heading|見出し)?", name or style, re.I):
             return None
         if definition is not None:
             level = _value(definition, "pPr/outlineLvl")
@@ -52,8 +53,9 @@ def _level(p, styles):
     return None
 
 
-def sections(raw):
-    root = _document(raw)
+def sections(raw, root=None):
+    if root is None:
+        root = _document(raw)
     styles = {}
     with ZipFile(BytesIO(raw)) as archive:
         if "word/styles.xml" in archive.namelist():
@@ -117,8 +119,8 @@ def _marked(raw, section):
         raise ValueError("項目の範囲を特定できません。")
     names = ["Manual" + secrets.token_hex(10) for _ in range(2)]
     used = {node.get(W+"id") for node in root.iter(W+"bookmarkStart")}
-    for name, p, index in ((names[0], paragraphs[0], int(paragraphs[0].find(W+"pPr") is not None)),
-                           (names[1], paragraphs[-1], len(paragraphs[-1]))):
+    for name, p in zip(names, (paragraphs[0], paragraphs[-1])):
+        index = int(p.find(W+"pPr") is not None) if name == names[0] else len(p)
         ident = str(secrets.randbelow(1_000_000_000))
         while ident in used:
             ident = str(secrets.randbelow(1_000_000_000))
@@ -187,8 +189,11 @@ ENGINE = "Microsoft Word" if os.name == "nt" else "LibreOffice（Word と異な�
 
 @contextmanager
 def meter(raw, section):
-
     _check_sources(raw)
+    blocks = _document(raw).find(W+"body")[section.start:section.stop]
+    if any(block.tag not in (W+"p", W+"tbl", W+"sectPr") and
+           next(block.iter(W+"p"), None) is not None for block in blocks):
+        raise ValueError("項目内に特殊な構造があり、見出しの範囲を確認できません。")
     with TemporaryDirectory(prefix="manual-pages-") as temp, (
             _word() if os.name == "nt" else nullcontext(_libreoffice)) as read:
         path = Path(temp) / "measure.docx"
@@ -248,8 +253,6 @@ def _max_frame(body):
 
 
 def _resize(p, percent, bounds):
-    from word_images import WP, A, PIC, R
-
     if percent == 100:
         return 0
     frames = p.findall(f"{W}r/{W}drawing/{WP}inline")
@@ -293,7 +296,7 @@ def candidate(raw, section, headings, setting):
         if pos in headings:
             continue
         if block.tag == W+"p":
-            if block.find(W+"fldChar") is not None or next(block.iter(W+"instrText"), None) is not None:
+            if any(next(block.iter(W+tag), None) is not None for tag in ("fldChar", "instrText", "fldSimple")):
                 continue
             _spacing(block, line, before, after)
             paragraphs += 1
@@ -323,7 +326,10 @@ def tune(raw, section, headings, target):
         counts = {before["count"]}
         previous = None
         previous_count = before["count"]
-        for setting in presets:
+        # 原稿の余白が特に大きい／小さい場合、最初の候補で目標を通過することもある。
+        # そのときは逆方向の余白設定も試す。画像倍率は元のままにする。
+        attempts = list(presets)
+        for setting in attempts:
             item = candidate(raw, section, headings, setting)
             if item is None:
                 continue
@@ -332,6 +338,9 @@ def tune(raw, section, headings, target):
             counts.add(after["count"])
             if after["count"] == target:
                 return data, dict(engine=ENGINE, before=before, after=after, **detail)
+            if not previous and (after["count"]-target)*(previous_count-target) < 0:
+                reverse = EXPAND if target < before["count"] else COMPACT[:2]
+                attempts[1:] = [(line, pre, post, 100) for line, pre, post, _ in reverse]
             # 大きな項目で目標を飛び越えたら、中間の設定も実測する。
             if previous and (after["count"]-target)*(previous_count-target) < 0:
                 low, high = previous, setting
@@ -339,7 +348,10 @@ def tune(raw, section, headings, target):
                     mid = tuple(round((x+y)/2) for x, y in zip(low, high))
                     if mid in (low, high):
                         break
-                    data, detail = candidate(raw, section, headings, mid)
+                    middle = candidate(raw, section, headings, mid)
+                    if middle is None:
+                        break
+                    data, detail = middle
                     probe = measure(data)
                     counts.add(probe["count"])
                     if probe["count"] == target:
