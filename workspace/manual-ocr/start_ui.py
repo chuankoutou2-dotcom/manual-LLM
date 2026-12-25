@@ -16,7 +16,7 @@ from operations import History, STATE
 from web_search import load_endpoint
 import local_models
 import manual_search
-from word_review import review_server, show_link
+from account_folders import AccountFolders, USER_HEADER
 from reader import EXTENSIONS, byte_limit, check_languages, extract
 
 
@@ -110,8 +110,14 @@ class LocalSearch(LocalHandler):
         except (ValueError, TypeError, KeyError, IndexError):
             self.send_error(400)
             return
-        with self.server.history.track("search"):
-            text = manual_search.answer(self.server.index, last["content"], self.server.generate)
+        try:
+            with self.server.history.track("search"):
+                index = self.server.index
+                if isinstance(index, AccountFolders):
+                    index = index.lookup(self.headers.get(USER_HEADER))
+                text = manual_search.answer(index, last["content"], self.server.generate)
+        except (OSError, ValueError):
+            text = "自分の資料フォルダーを確認してください。検索できる資料がありません。"
         stream = payload.get("stream", True)
         reply = {"model": SEARCH_ID, "message": {"role": "assistant", "content": text}, "done": not stream}
         if stream:
@@ -125,7 +131,9 @@ class LocalSearch(LocalHandler):
 def enable_search(env, url, key):
     urls = [env["OLLAMA_BASE_URL"]] if "OLLAMA_BASE_URL" in env else []
     configs = json.loads(env.get("OLLAMA_API_CONFIGS", "{}"))
-    configs[str(len(urls))] = {"model_ids": [SEARCH_ID], "key": key}
+    configs[str(len(urls))] = {
+        "model_ids": [SEARCH_ID], "key": key, "headers": {USER_HEADER: "{{USER_ID}}"}
+    }
     order = json.loads(env.get("MODEL_ORDER_LIST", "[]"))
     env.update(
         ENABLE_OLLAMA_API="true",
@@ -171,7 +179,7 @@ def local_search(index, generate=False, history=None):
             yield endpoint
 
 
-def ui_command(state, url, key, port, ollama=False, search=None):
+def ui_command(state, url, key, port, ollama=False, search=None, folders=None):
     exe = shutil.which("open-webui", path=str(Path(sys.executable).parent))
     if not exe:
         sys.exit("Open WebUI の仮想環境の Python で起動してください。")
@@ -214,6 +222,8 @@ def ui_command(state, url, key, port, ollama=False, search=None):
         env.update(local_models.settings())
     if search:
         enable_search(env, *search)
+    if folders is not None:
+        env["MANUAL_DOCUMENTS_ROOT"] = str(folders.root)
     runner = Path(__file__).resolve().with_name("chat_retention.py")
     return [sys.executable, str(runner), str(port)], env
 
@@ -238,8 +248,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ollama", action="store_true", help="同じ PC の Ollama を使う")
     parser.add_argument("--web-search", action="store_true", help="会社の許可済み接続先で都度承認の Web 検索を使う")
-    parser.add_argument("--documents", type=Path, help="検索する資料フォルダー（直下のみ）")
-    parser.add_argument("--word", type=Path, help="別名保存の対象にする Word 文書を1件指定")
+    parser.add_argument("--documents", type=Path, help="各アカウント専用フォルダーを作成する親フォルダー")
     args = parser.parse_args()
     try:
         check_languages()
@@ -249,20 +258,12 @@ if __name__ == "__main__":
         state = STATE
         history = History(state)
         web_url = load_endpoint(state.parent / "web-search.json") if args.web_search else ""
-        index = None
-        if args.documents:
-            print("指定された資料を読み取っています。", flush=True)
-            index = manual_search.Index(args.documents)
-            print(f"検索対象 {index.files} 件、読み取り不可 {len(index.skipped)} 件", flush=True)
-            for name, reason in index.skipped:
-                print(f"除外 {name!r} ({reason})")
+        index = AccountFolders(args.documents) if args.documents else None
         with local_reader(history) as (url, key), local_search(index, args.ollama, history) as search:
-            command, env = ui_command(state, url, key, 8080, args.ollama, search)
+            command, env = ui_command(state, url, key, 8080, args.ollama, search, index)
             if web_url:
                 env["MANUAL_WEB_ENDPOINT"] = web_url
-            with review_server(args.word, args.ollama, history) as link:
-                show_link(link)
-                sys.exit(run_ui(command, env, state))
+            sys.exit(run_ui(command, env, state))
     except (ValueError, OSError) as error:
         sys.exit(str(error))
     except KeyboardInterrupt:

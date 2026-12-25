@@ -159,7 +159,7 @@ def _local(path):
 
 def _read(path):
     _local(path)
-    if not path.is_file():
+    if not path.is_file() or path.stat().st_nlink != 1:
         raise ValueError("指定した原本がありません。")
     limit = byte_limit(path.suffix)
     with path.open("rb") as f:

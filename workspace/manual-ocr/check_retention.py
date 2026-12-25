@@ -13,19 +13,19 @@ import time
 import requests
 
 from chat_retention import GROUP
-from start_ui import local_reader, ui_command
+from start_ui import local_reader, local_search, ui_command
 from test_reader import sample_image
 
 
 @contextmanager
-def server(state, admin, kill=False):
+def server(state, admin, kill=False, folders=None):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     base = f"http://127.0.0.1:{port}"
-    with local_reader() as (url, key), requests.Session() as probe:
+    with local_reader() as (url, key), local_search(folders) as search, requests.Session() as probe:
         probe.trust_env = False
-        cmd, env = ui_command(state, url, key, port)
+        cmd, env = ui_command(state, url, key, port, False, search, folders)
         env.update(WEBUI_ADMIN_EMAIL=admin["email"], WEBUI_ADMIN_PASSWORD=admin["password"])
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
         proc = subprocess.Popen(cmd, env=env, cwd=state, creationflags=flags)

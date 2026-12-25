@@ -58,7 +58,7 @@ class Index:
         self.skipped = []
         for path in sorted(folder.iterdir()):
             if (path.suffix.lower() not in EXTENSIONS or path.name.startswith((".", "~$"))
-                    or path.is_symlink() or path.is_junction() or not path.is_file()):
+                    or path.is_symlink() or path.is_junction() or not path.is_file() or path.stat().st_nlink != 1):
                 continue
             try:
                 parts = list(passages(path))
