@@ -14,7 +14,8 @@ from zipfile import ZipFile
 from PIL import Image
 
 from word_document import _document, _local, _read, _xml
-from word_images import _target, encoded, pixels, png
+from word_images import _part_key, _target, encoded, pixels, png
+from word_review import local_page
 
 BACKUP = "未使用画像バックアップ"
 SUFFIXES = (".png", ".jpg", ".jpeg")
@@ -58,7 +59,7 @@ def reference_index(documents):
         with ZipFile(BytesIO(raw)) as archive:
             # 本文のほか、ヘッダー・フッターや一覧対象外の画像も保護する。
             media = {n for n in archive.namelist() if n.casefold().startswith("word/media/") and not n.endswith("/")}
-            parts = {_target_name.casefold(): _target_name for _target_name in archive.namelist()}
+            parts = {_part_key(n): n for n in archive.namelist()}
             for name in archive.namelist():
                 if not name.lower().endswith(".rels"):
                     continue
@@ -72,13 +73,13 @@ def reference_index(documents):
                         media.add(parts[target])
             for name in sorted(media):
                 try:
-                    digest, small, _ = features(archive.read(name))
+                    digest, small, thumb = features(archive.read(name))
                 except (ValueError, OSError):
                     warnings.append(f"{path.name} に照合できない画像があります。")
                     continue
                 if digest not in index:
-                    index[digest] = (small, set())
-                index[digest][1].add(path.name)
+                    index[digest] = (small, set(), thumb)
+                index[digest][1].add(f"{path.name} ／ {Path(name).name}")
     if not index:
         warnings.append("照合できる Word 画像がありません。")
     return tuple(stamps), index, names, sorted(set(warnings))
@@ -107,7 +108,7 @@ class Item:
 
     def public(self, key):
         return dict(id=key, name=self.path.name, backup=self.backup, status=self.status,
-                    reason=self.reason, thumbnail=self.thumbnail)
+                    reason=self.reason, thumbnail=self.thumbnail, readable=bool(self.stamp))
 
 
 def inspect(path, backup, index, names):
@@ -119,7 +120,7 @@ def inspect(path, backup, index, names):
     if digest in index:
         status = "used"
         reason = "画素が一致　" + "、".join(sorted(index[digest][1]))
-    elif path.name.casefold() in names or any(similar(small, other) for other, _ in index.values()):
+    elif path.name.casefold() in names or any(similar(small, other) for other, _, _ in index.values()):
         status, reason = "unknown", "画像名または縮小した画像が似ています。"
     else:
         status, reason = "candidate", "指定した Word の画像に一致しません。"
@@ -168,6 +169,8 @@ class ImageFolder:
                     self.entries[secrets.token_urlsafe(16)] = item
         return {"documents": [str(p) for p in self.documents], "folder": str(self.folder),
                 "backup": str(self.backup), "unique": len(index), "warnings": self.warnings,
+                "references": [{"sources": sorted(sources), "thumbnail": thumb}
+                               for _, sources, thumb in index.values()],
                 "items": [v.public(k) for k, v in self.entries.items()]}
 
     def validate(self, action, selected):
@@ -244,3 +247,29 @@ class ImageFolder:
             if route == "/commit" and set(body) == {"token", "approve", "phrase"}:
                 return self.finish(body["token"], body["approve"], body["phrase"])
         raise ValueError("画像整理の要求が不正です。")
+
+
+def folder_server(documents, folder):
+    state = ImageFolder(documents, folder)
+    assets = {
+        "/": ("folder.html", "text/html"),
+        "/review.css": ("review.css", "text/css"),
+        "/folder.css": ("folder.css", "text/css"),
+        "/folder.js": ("folder.js", "text/javascript"),
+    }
+    return local_page(state, assets, state.request)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("documents", type=Path, nargs="+", help="照合する .docx を1件以上指定")
+    parser.add_argument("--image-folder", type=Path, required=True, help="整理する画像フォルダー（直下のみ）")
+    args = parser.parse_args()
+    try:
+        with folder_server(args.documents, args.image_folder) as url:
+            print("Word と画像フォルダーの照合（アドレスは共有しないでください）", url, flush=True)
+            Event().wait()
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))
+    except KeyboardInterrupt:
+        pass

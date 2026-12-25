@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Word と画像フォルダーの照合</title>
+  <link rel="stylesheet" href="/review.css">
+  <link rel="stylesheet" href="/folder.css">
+  <script src="/folder.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <h1>Word と画像フォルダーの照合</h1><span class="private">この PC 内で処理</span>
+  </div></header>
+  <div class="wrap">
+    <p id="error" role="alert" tabindex="-1" hidden></p>
+    <p id="status" role="status"></p>
+    <main>
+      <section id="browse" hidden>
+        <div class="overview"><h2>画像の使用状況</h2><button id="rescan">再照合</button></div>
+        <div class="card panel">
+          <dl><dt>照合した Word</dt><dd id="documents"></dd><dt>画像フォルダー</dt><dd id="folder"></dd>
+            <dt>画像バックアップ</dt><dd id="backup"></dd></dl>
+          <details><summary id="summary"></summary><div id="references"></div></details>
+        </div>
+        <p id="warnings" class="notice" hidden></p>
+        <div class="overview tabs">
+          <button id="regular">画像フォルダー</button>
+          <button id="archived">画像バックアップ</button>
+        </div>
+        <div class="card">
+          <div class="panel">
+            <h3 id="where"></h3>
+            <p class="note" id="help"></p>
+            <p class="notice">指定した Word だけが照合対象です。画像の加工や圧縮で一致しない場合があります。他の資料で使う画像は選ばないでください。</p>
+            <div class="tools">
+              <label for="filter">表示</label>
+              <select id="filter">
+                <option value="all">すべて</option>
+                <option value="candidate">未使用候補</option>
+                <option value="used">一致あり</option>
+                <option value="unknown">要確認</option>
+              </select>
+              <span class="note" id="counts"></span>
+            </div>
+            <div id="rows"></div>
+          </div>
+          <footer>
+            <strong id="selected"></strong>
+            <button id="move" class="primary">退避する画像を確認</button>
+            <button id="restore">復元する画像を確認</button>
+            <button id="delete" class="danger">完全削除の対象を確認</button>
+          </footer>
+        </div>
+      </section>
+      <section id="confirm" class="card" hidden>
+        <div class="panel">
+          <h2 id="title"></h2>
+          <dl id="locations"></dl>
+          <div id="files"></div>
+          <div id="dangerZone" hidden>
+            <p class="notice">この操作はごみ箱を経由しません。削除した画像はこの画面から復元できません。指定外の文書でも不要か確認してください。</p>
+            <label for="phrase">続けるには「完全削除」と入力してください。</label>
+            <input id="phrase" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+        <footer><button id="cancel">取り消して戻る</button><button id="commit"></button></footer>
+      </section>
+    </main>
+    <button id="retry" hidden>最初から再照合</button>
+  </div>
+</body>
+</html>

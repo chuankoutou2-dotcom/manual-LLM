@@ -98,10 +98,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_body(json.dumps(data).encode(), "application/json", status)
 
     def do_GET(self):
-        if self.headers.get("Host") != self.server.host or self.path not in ASSETS:
+        if self.headers.get("Host") != self.server.host or self.path not in self.server.assets:
             self.reply({"error": "ページが見つかりません。"}, 404)
             return
-        name, mime = ASSETS[self.path]
+        name, mime = self.server.assets[self.path]
         self.send_body((Path(__file__).parent / "review" / name).read_bytes(), mime)
 
     def do_POST(self):
@@ -121,7 +121,7 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
             # 同時に届いた要求も1件ずつ処理し、同じ承認を二度使わせない。
             with self.server.lock:
-                result = dispatch(self.server.review, self.server.ai, self.path, data)
+                result = self.server.action(self.path, data)
         except (json.JSONDecodeError, UnicodeError, RecursionError):
             self.reply({"error": "入力を読み取れません。"}, 400)
         except ValueError as error:
@@ -140,10 +140,17 @@ def review_server(path, ollama=False):
         yield None
         return
     review = Review(path)
+    with local_page(review, ASSETS, lambda route, data: dispatch(review, ollama, route, data)) as url:
+        yield url
+
+
+@contextmanager
+def local_page(state, assets, action):
+    """画面ごとに独立した鍵・要求処理・承認状態を用意する。"""
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         server.host = f"127.0.0.1:{server.server_port}"
-        server.review = review
-        server.ai = ollama
+        server.assets = assets
+        server.action = action
         server.lock = Lock()
         key = secrets.token_urlsafe(32)
         server.authorization = f"Bearer {key}".encode()
@@ -157,7 +164,7 @@ def review_server(path, ollama=False):
             thread.join()
             # 書き込みを開始していれば、ファイルの照合が終わるまで待つ。
             with server.lock:
-                server.review.pending = None
+                state.pending = None
 
 
 def show_link(url):
