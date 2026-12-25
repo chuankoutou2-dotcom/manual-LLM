@@ -67,7 +67,7 @@ def install(app, port, group_name):
     from open_webui.models.auth_sessions import AuthSession, AuthSessions
     from open_webui.models.groups import Group, GroupMember
     from open_webui.models.users import Users
-    from open_webui.utils.auth import create_signin_response, get_human_user
+    from open_webui.utils.auth import create_signin_response, get_human_user, decode_token, get_token_user
     from open_webui.utils.mfa import get_auth, get_mfa_config
 
     run = secrets.token_urlsafe(24)
@@ -109,10 +109,16 @@ def install(app, port, group_name):
         response.delete_cookie(COOKIE, path="/manual", httponly=True, samesite="strict")
 
     @router.post("/status")
-    async def status(request: Request, user=Depends(get_human_user)):
+    async def status(request: Request):
+        # 状態確認では有効期限や最終操作時刻を延長しない。
+        token = request.cookies.get("token")
+        claims = decode_token(token) if token else None
+        user = await get_token_user(claims, via_cookie=True) if claims and claims.get("typ") == "session" else None
+        if not user:
+            return {"kind": "guest", "run": run}
         group_id = await membership(user)
         row = await registered(request)
-        return {"kind": kind(user.role, group_id), "name": user.name,
+        return {"kind": kind(user.role, group_id), "id": user.id, "name": user.name,
                 "enabled": bool(group_id and await allowed()),
                 "registered": bool(row and row.user_id == user.id and row.data["group_id"] == group_id),
                 "device": bool(row), "run": run}

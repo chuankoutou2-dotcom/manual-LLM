@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>マニュアル検索 | Open WebUI</title>
+  <link rel="stylesheet" href="/manual/account.css">
+  <script defer src="/manual/account.js"></script>
+</head>
+<body>
+  <header>
+    <div id="identity" role="status">
+      <strong id="kind">確認中</strong>
+      <span id="name"></span>
+      <span id="policy"></span>
+    </div>
+    <nav aria-label="アカウント操作">
+      <button hidden id="enable">自動ログインを設定</button>
+      <button hidden id="disable">自動ログインを解除</button>
+      <button hidden id="switch">アカウント切替</button>
+      <button hidden id="retry">再接続</button>
+    </nav>
+  </header>
+  <iframe id="webui" title="Open WebUI"></iframe>
+  <noscript>ご利用には JavaScript が必要です。</noscript>
+</body>
+</html>
