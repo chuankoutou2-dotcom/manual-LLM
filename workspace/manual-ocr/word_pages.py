@@ -13,7 +13,7 @@ from zipfile import ZipFile
 from lxml import etree
 import pypdfium2 as pdf
 
-from reader import WORD as W
+from reader import WORD as W, MAX_BYTES
 from word_document import PART, _document, _xml
 
 
@@ -201,3 +201,157 @@ def meter(raw, section):
                 raise ValueError("ページの範囲を正しく計測できません。")
             return dict(start=start, end=end, count=end-start+1, total=total)
         yield measure
+
+
+# 行間（1行=240）、段落の前後（1pt=20）、画像の縦横の倍率（%）。
+# 元の画像を保つ案から試し、達成できなければ画像の倍率も変更する。
+COMPACT = ((264, 0, 100, 100), (240, 0, 0, 100), (240, 0, 0, 95),
+           (240, 0, 0, 90), (240, 0, 0, 85), (240, 0, 0, 80), (240, 0, 0, 75), (240, 0, 0, 70))
+EXPAND = ((288, 20, 200, 100), (312, 40, 240, 100), (336, 80, 280, 105),
+          (360, 100, 320, 110), (396, 140, 360, 115), (432, 180, 400, 115), (480, 240, 480, 115))
+
+
+def _spacing(p, line, before, after):
+    props = p.find(W+"pPr")
+    if props is None:
+        props = etree.Element(W+"pPr")
+        p.insert(0, props)
+    spacing = props.find(W+"spacing")
+    if spacing is None:
+        spacing = etree.Element(W+"spacing")
+        # WordprocessingML の pPr 内の順序を保持する。
+        later = {W+tag for tag in ("ind", "contextualSpacing", "mirrorIndents", "suppressOverlap",
+                 "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl",
+                 "divId", "cnfStyle", "rPr", "sectPr", "pPrChange")}
+        props.insert(next((i for i, node in enumerate(props) if node.tag in later), len(props)), spacing)
+    for tag in ("beforeLines", "afterLines"):
+        spacing.attrib.pop(W+tag, None)
+    for key, val in dict(lineRule="auto", line=line, before=before, after=after,
+                         beforeAutospacing=0, afterAutospacing=0).items():
+        spacing.set(W+key, str(val))
+
+
+def _max_frame(body):
+    # 複数セクションや段組み等、幅を確定できない場合は拡大しない。
+    props = list(body.iter(W+"sectPr"))
+    if len(props) != 1:
+        return None
+    cols = props[0].find(W+"cols")
+    if cols is not None and (cols.get(W+"num", "1") != "1" or len(cols)):
+        return None
+    size, margin = props[0].find(W+"pgSz"), props[0].find(W+"pgMar")
+    if size is None or margin is None:
+        return None
+    width = int(size.get(W+"w", 0)) - sum(int(margin.get(W+k, 0)) for k in ("left", "right", "gutter"))
+    height = int(size.get(W+"h", 0)) - sum(int(margin.get(W+k, 0)) for k in ("top", "bottom"))
+    return width*635, height*635
+
+
+def _resize(p, percent, bounds):
+    from word_images import WP, A, PIC, R
+
+    if percent == 100:
+        return 0
+    frames = p.findall(f"{W}r/{W}drawing/{WP}inline")
+    if percent > 100 and (not bounds or len(frames) != 1 or p.getparent().tag != W+"body"
+                          or any((t.text or "").strip() for t in p.iter(W+"t"))
+                          or p.find(f"{W}pPr/{W}ind") is not None):
+        return 0
+    count = 0
+    for frame in frames:
+        size = frame.find(WP+"extent")
+        pic = frame.find(f"{A}graphic/{A}graphicData/{PIC}pic")
+        if size is None or pic is None:
+            continue
+        blip = pic.find(f"{PIC}blipFill/{A}blip")
+        transform = pic.find(f"{PIC}spPr/{A}xfrm")
+        if blip is None or not blip.get(R+"embed") or transform is None or transform.get("rot", "0") != "0":
+            continue
+        inner = transform.find(A+"ext")
+        if inner is None:
+            continue
+        sizes = [(node, key, round(int(node.get(key, 0)) * percent / 100))
+                 for node in (size, inner) for key in ("cx", "cy")]
+        if any(value <= 0 for _, _, value in sizes):
+            continue
+        if percent > 100 and (sizes[0][2] > bounds[0] or sizes[1][2] > bounds[1]):
+            continue
+        for node, key, value in sizes:
+            node.set(key, str(value))
+        count += 1
+    return count
+
+
+def candidate(raw, section, headings, setting):
+    line, before, after, percent = setting
+    root = _document(raw)
+    body = root.find(W+"body")
+    bounds = _max_frame(body)
+    paragraphs = images = 0
+    for pos in range(section.start+1, section.stop):
+        block = body[pos]
+        if pos in headings:
+            continue
+        if block.tag == W+"p":
+            if block.find(W+"fldChar") is not None or next(block.iter(W+"instrText"), None) is not None:
+                continue
+            _spacing(block, line, before, after)
+            paragraphs += 1
+            images += _resize(block, percent, bounds)
+        elif block.tag == W+"tbl" and percent < 100:
+            for p in block.iter(W+"p"):
+                if p.getparent().tag == W+"tc":
+                    images += _resize(p, percent, bounds)
+    if not paragraphs and not images:
+        return None
+    data = pack(raw, root)
+    if len(data) > MAX_BYTES:
+        raise ValueError("調整後の文書が50 MiB（約52.43 MB）を超えます。")
+    _document(data)
+    return data, dict(line=round(line/240, 3), beforePt=before/20, afterPt=after/20,
+                      percent=percent, paragraphs=paragraphs, images=images)
+
+
+def tune(raw, section, headings, target):
+    if type(target) is not int or target < 1:
+        raise ValueError("目標は1以上の整数で指定してください。")
+    with meter(raw, section) as measure:
+        before = measure(raw)
+        if before["count"] == target:
+            raise ValueError(f"すでに{target}ページです。変更はありません。")
+        presets = COMPACT if target < before["count"] else EXPAND
+        counts = {before["count"]}
+        previous = None
+        previous_count = before["count"]
+        for setting in presets:
+            item = candidate(raw, section, headings, setting)
+            if item is None:
+                continue
+            data, detail = item
+            after = measure(data)
+            counts.add(after["count"])
+            if after["count"] == target:
+                return data, dict(engine=ENGINE, before=before, after=after, **detail)
+            # 大きな項目で目標を飛び越えたら、中間の設定も実測する。
+            if previous and (after["count"]-target)*(previous_count-target) < 0:
+                low, high = previous, setting
+                for _ in range(5):
+                    mid = tuple(round((x+y)/2) for x, y in zip(low, high))
+                    if mid in (low, high):
+                        break
+                    data, detail = candidate(raw, section, headings, mid)
+                    probe = measure(data)
+                    counts.add(probe["count"])
+                    if probe["count"] == target:
+                        return data, dict(engine=ENGINE, before=before, after=probe, **detail)
+                    if (probe["count"]-target)*(previous_count-target) > 0:
+                        low = mid
+                    else:
+                        high = mid
+                break
+            previous, previous_count = setting, after["count"]
+            if detail["images"] == 0 and setting[3] < 100:
+                break
+    reached = "・".join(map(str, sorted(counts)))
+    raise ValueError(f"目標の{target}ページに調整できませんでした。実測は{reached}ページです。"
+                     "保存していません。目標や手動改ページを確認してください。")

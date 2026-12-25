@@ -191,6 +191,7 @@ class Proposal:
     cleanup: pictures.Cleanup
     backup: Path
     output: Path
+    layout: bytes | None = None
 
 
 class Review:
@@ -204,7 +205,9 @@ class Review:
                       for n, (_, content, table) in _editable(root).items()}
         with ZipFile(BytesIO(self.raw)) as archive:
             self.images = {n: item for n, _, item in pictures.placements(root, archive, _xml)}
-        if not self.items and not self.images:
+        from word_pages import sections
+        self.sections = sections(self.raw)
+        if not self.items and not self.images and not self.sections:
             raise ValueError("編集可能な段落がありません。")
         self.pending = None
 
@@ -252,12 +255,7 @@ class Review:
                                     after=pictures.encoded(replacement)))
         if not edits and not replacements:
             raise ValueError("変更がありません。")
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
-        name = f"{self.path.stem}_{stamp}"
-        backup = self.path.parent / "backups" / f"{name}_原本.docx"
-        output = self.path.parent / "outputs" / f"{name}_編集済み.docx"
-        for target in (backup, output):
-            _local(target)
+        backup, output = self._targets()
         cleanup = pictures.Cleanup()
         if replacements:
             with ZipFile(BytesIO(self.raw)) as archive:
@@ -269,6 +267,33 @@ class Review:
                                 cleanup, backup, output)
         return {"token": self.pending.token, "changes": differences, "images": comparisons,
                 "cleanup": cleanup.counts(), "original": str(self.path), "backup": str(backup), "output": str(output)}
+
+    def _targets(self):
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
+        name = f"{self.path.stem}_{stamp}"
+        backup = self.path.parent / "backups" / f"{name}_原本.docx"
+        output = self.path.parent / "outputs" / f"{name}_編集済み.docx"
+        for target in (backup, output):
+            _local(target)
+        return backup, output
+
+    def pages(self, number, *, target=None):
+        from word_pages import ENGINE, meter, tune
+
+        self.pending = None
+        self._check_original()
+        if type(number) is not int or number not in self.sections:
+            raise ValueError("目次の項目を選び直してください。")
+        section = self.sections[number]
+        if target is None:
+            with meter(self.raw, section) as measure:
+                return {"engine": ENGINE, "before": measure(self.raw)}
+        data, layout = tune(self.raw, section, {s.start for s in self.sections.values()}, target)
+        self._check_original()
+        backup, output = self._targets()
+        self.pending = Proposal(secrets.token_urlsafe(32), (), (), pictures.Cleanup(), backup, output, data)
+        return {"token": self.pending.token, "layout": layout, "number": number,
+                "title": section.title, "original": str(self.path), "backup": str(backup), "output": str(output)}
 
     def finish(self, token, approve):
         plan = self.pending
@@ -282,10 +307,13 @@ class Review:
             _local(target)
             if target.exists():
                 raise ValueError("保存先に同名のファイルがあります。上書きしません。")
-        edited = _render(self.raw, dict(plan.edits), dict(plan.images), plan.cleanup)
+        # ページ調整は確認時に計測したバイト列に固定し、承認後は再生成しない。
+        edited = plan.layout
+        if edited is None:
+            edited = _render(self.raw, dict(plan.edits), dict(plan.images), plan.cleanup)
         self._check_original()
         _write_new(plan.backup, self.raw)
         self._check_original()
         _write_new(plan.output, edited)
-        return {"saved": True, "count": len(plan.edits) + len(plan.images),
+        return {"saved": True, "count": len(plan.edits) + len(plan.images) + int(plan.layout is not None),
                 "cleanup": plan.cleanup.counts(), "backup": str(plan.backup), "output": str(plan.output)}

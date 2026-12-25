@@ -25,8 +25,14 @@ def dispatch(review, ai, path, data):
         raise ValueError("要求の形式が不正です。")
     if path == "/document" and not data:
         return {"name": review.path.name, "paragraphs": list(review.items.values()), "ai": ai,
+                "sections": [{"number": s.number, "level": s.level, "title": s.title}
+                             for s in review.sections.values()],
                 "images": [{"number": n, "paragraph": item["paragraph"]}
                            for n, item in review.images.items()]}
+    if path == "/measure" and set(data) == {"number"}:
+        return review.pages(data["number"])
+    if path == "/paginate" and set(data) == {"number", "target"} and type(data["target"]) is int:
+        return review.pages(data["number"], target=data["target"])
     if path in ("/image", "/thumbnail", "/ocr") and set(data) == {"number"}:
         image = pictures.original(review, data["number"])
         if path == "/ocr":
