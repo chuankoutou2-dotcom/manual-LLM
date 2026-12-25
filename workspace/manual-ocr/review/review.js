@@ -171,7 +171,13 @@ function showCleanup(id, {removed, retained}) {
 }
 
 $("preview").onclick = () => run("変更箇所を確認しています…", async () => {
-  plan = await post("/preview", {changes: Object.fromEntries(drafts), images: Object.fromEntries(replacements)});
+  const groups = new Map();
+  for (const [n, value] of replacements) {
+    if (!groups.has(value)) groups.set(value, []);
+    groups.get(value).push(n);
+  }
+  const imageGroups = Array.from(groups, ([image, numbers]) => ({image, numbers}));
+  plan = await post("/preview", {changes: Object.fromEntries(drafts), imageGroups});
   $("diffTitle").textContent = (plan.changes.length + plan.images.length) + "か所の変更を確認";
   $("diff").replaceChildren(...plan.changes.map(compare), ...plan.images.map(imageChange));
   $("textLegend").hidden = !plan.changes.length;
@@ -241,9 +247,32 @@ function imageChange(change) {
   const message = change.removeOriginal
     ? "元画像は使われなくなるため、編集済み文書の内部から削除します。"
     : "元画像は他の箇所でも使われているため、編集済み文書に残します。";
-  block.append(element("strong", caption(change)), pair, element("p", message, "disposition"));
+  const picture = images.find(p => p.number === change.number);
+  block.append(element("strong", caption(change)), element("p", "新しい画像　" + picture.fileName, "fileName"),
+               pair, element("p", message, "disposition"));
   return block;
 }
+
+const checked = new Set();
+
+function selectedPictures() {
+  return images.filter(image => checked.has(image.number));
+}
+
+function batchInfo() {
+  const selection = selectedPictures();
+  $("batch").hidden = !selection.length;
+  $("clearBatch").disabled = !selection.length;
+  $("batchCount").textContent = "一括差し替え　" + selection.length + "か所";
+  $("batchLocations").textContent = selection.map(caption).join("、");
+  $("undoBatch").disabled = !selection.some(image => replacements.has(image.number));
+}
+
+$("selectShown").onclick = () => {
+  for (const box of $("gallery").querySelectorAll("input")) checked.add(Number(box.value));
+  gallery();
+};
+$("clearBatch").onclick = () => { checked.clear(); gallery(); };
 
 function gallery() {
   const query = $("searchImages").value.trim().toLowerCase();
@@ -259,8 +288,22 @@ function gallery() {
     row.append(thumb, element("span", title + (replacements.has(image.number) ? "　変更あり" : "")));
     if (image === current) row.setAttribute("aria-current", "true");
     row.onclick = () => run("画像を開いています…", () => choose(image));
-    rows.push(row);
+    const line = element("div", "", "galleryRow");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = image.number;
+    box.setAttribute("aria-label", title + " を一括変更に追加");
+    box.checked = checked.has(image.number);
+    box.onchange = () => {
+      if (box.checked) checked.add(image.number);
+      else checked.delete(image.number);
+      batchInfo();
+    };
+    line.append(box, row);
+    rows.push(line);
   }
+  batchInfo();
+  $("selectShown").disabled = !rows.length;
   $("gallery").replaceChildren(...(rows.length ? rows : [element("p", "該当なし。文字検索には読み取りが必要です。")]));
 }
 
@@ -340,28 +383,66 @@ $("readAll").onclick = () => run("文字を読み取っています…", async (
   }
 });
 
-$("restore").onclick = () => {
-  replacements.delete(current.number);
-  current.preview = null;
+function undoPictures(selection) {
+  for (const image of selection) {
+    replacements.delete(image.number);
+    image.preview = image.fileName = null;
+  }
   refreshImage();
-};
+}
 
-$("upload").onchange = () => run("表示枠を確認しています…", async () => {
-  const file = $("upload").files[0];
-  $("upload").value = "";
-  if (!file) return;
-  if (file.size > 9 * 1024 ** 2) throw new Error("9 MiB 以下の画像を選んでください。");
-  const data = await new Promise((resolve, reject) => {
+$("restore").onclick = () => undoPictures([current]);
+$("undoBatch").onclick = () => undoPictures(selectedPictures());
+
+function readPicture(file) {
+  if (file.size > 9 * 1024 ** 2) throw new Error("1枚9 MiB 以下の画像を選んでください。");
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result.split(",")[1]);
     reader.onerror = () => reject(new Error("画像を読み取れません。"));
     reader.readAsDataURL(file);
   });
-  const result = await post("/fit", {number: current.number, image: data});
-  current.preview = result.image;
-  replacements.set(current.number, data);
+}
+
+async function assignPictures(input, selection) {
+  const files = Array.from(input.files);
+  input.value = "";
+  if (!files.length) return;
+  if (!selection.length || (files.length !== 1 && files.length !== selection.length)) {
+    throw new Error("画像は1枚、または選択箇所と同じ " + selection.length + " 枚を指定してください。");
+  }
+  files.sort((a, b) => a.name.localeCompare(b.name, "ja", {numeric: true}));
+  const targets = new Set(selection.map(i => i.number));
+  const next = new Map([...replacements].filter(([n]) => !targets.has(n)));
+  const staged = [];
+  let shared, bytes = 0;
+  for (const p of images) {
+    if (next.has(p.number)) bytes += p.preview.length;
+  }
+  for (const [index, image] of selection.entries()) {
+    $("status").textContent = "表示枠を確認中　" + (index + 1) + " / " + selection.length;
+    const file = files.length === 1 ? files[0] : files[index];
+    const data = shared ?? await readPicture(file);
+    if (files.length === 1) shared = data;
+    next.set(image.number, data);
+    const inputSize = Array.from(new Set(next.values())).reduce((sum, value) => sum + value.length, 0);
+    if (inputSize > 16 * 1024 ** 2) throw new Error("画像の合計が大きいため、分けて変更してください。");
+    const result = await post("/fit", {number: image.number, image: data});
+    bytes += result.image.length;
+    if (bytes > 32 * 1024 ** 2) throw new Error("変換後の画像の合計が24 MiB を超えます。");
+    staged.push({image, preview: result.image, fileName: file.name, data});
+  }
+  // 全件の検証に成功してから画面の案を更新する。
+  for (const row of staged) {
+    row.image.preview = row.preview;
+    row.image.fileName = row.fileName;
+    replacements.set(row.image.number, row.data);
+  }
   refreshImage();
-});
+}
+
+$("upload").onchange = () => run("表示枠を確認しています…", () => assignPictures($("upload"), [current]));
+$("batchFiles").onchange = () => run("一括変更を確認しています…", () => assignPictures($("batchFiles"), selectedPictures()));
 
 run("", async () => {
   const data = await post("/document");

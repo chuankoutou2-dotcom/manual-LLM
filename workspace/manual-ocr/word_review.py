@@ -52,6 +52,20 @@ def dispatch(review, ai, path, data):
         text = local_models.suggest_revision(review.items[n]["text"], instruction)
         validate_text(text, n)
         return {"text": text}
+    if path == "/preview" and set(data) == {"changes", "imageGroups"}:
+        # 共有する入力データは一度だけ受け取り、表示枠ごとの処理は既存の確認処理に任せる。
+        images = {}
+        if not isinstance(data["imageGroups"], list):
+            raise ValueError("画像の指定が不正です。")
+        for group in data["imageGroups"]:
+            if (not isinstance(group, dict) or set(group) != {"numbers", "image"}
+                    or not isinstance(group["numbers"], list) or not group["numbers"]):
+                raise ValueError("一括変更の指定が不正です。")
+            for n in group["numbers"]:
+                if type(n) is not int or n not in review.images or str(n) in images:
+                    raise ValueError("一括変更に重複または無効な画像番号があります。")
+                images[str(n)] = group["image"]
+        return review.preview(data["changes"], images)
     if path == "/preview" and set(data) in ({"changes"}, {"changes", "images"}):
         return review.preview(data["changes"], data.get("images"))
     if path == "/cancel" and set(data) == {"token"}:

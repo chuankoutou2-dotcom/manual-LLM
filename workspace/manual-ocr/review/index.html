@@ -33,8 +33,11 @@
         <aside class="card" id="imageSide" hidden>
           <div class="find">
             <h3>本文の画像</h3>
+            <p class="note">複数箇所を変更するときは、左のチェック欄で選びます。</p>
             <input type="search" id="searchImages" placeholder="画像内の文字・段落番号" aria-label="読み取り結果を検索">
             <button id="readAll">全画像の文字を読み取る</button>
+            <div class="row"><button id="selectShown" class="link">表示中を全選択</button>
+              <button id="clearBatch" class="link">選択を解除</button></div>
           </div>
           <nav id="gallery" aria-label="画像の一覧"></nav>
         </aside>
@@ -48,6 +51,14 @@
         </aside>
         <article class="card">
           <div id="imagePanel" class="panel" hidden>
+            <section id="batch" hidden>
+              <h3 id="batchCount"></h3>
+              <p id="batchLocations"></p>
+              <label for="batchFiles">まとめて差し替える画像を選ぶ</label>
+              <input id="batchFiles" type="file" accept="image/png,image/jpeg" multiple>
+              <p class="note">1枚なら選択箇所すべてに使用。箇所数と同じ枚数ならファイル名順に、画像番号の小さい順に割り当てます。検索で隠れた選択箇所も対象です。</p>
+              <button id="undoBatch" class="link">選択箇所の変更案を取り消す</button>
+            </section>
             <h3 id="imageTitle"></h3>
             <div id="pair" class="compare"></div>
             <p class="note">画像を押すと拡大できます。表示枠に合わせて透明な余白を追加します。</p>
