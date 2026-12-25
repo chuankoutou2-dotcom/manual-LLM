@@ -114,10 +114,10 @@ def install(app, port, group_name):
         token = request.cookies.get("token")
         claims = decode_token(token) if token else None
         user = await get_token_user(claims, via_cookie=True) if claims and claims.get("typ") == "session" else None
-        if not user:
-            return {"kind": "guest", "run": run}
-        group_id = await membership(user)
         row = await registered(request)
+        if not user:
+            return {"kind": "guest", "run": run, "device": bool(row)}
+        group_id = await membership(user)
         return {"kind": kind(user.role, group_id), "id": user.id, "name": user.name,
                 "enabled": bool(group_id and await allowed()),
                 "registered": bool(row and row.user_id == user.id and row.data["group_id"] == group_id),
@@ -159,7 +159,12 @@ def install(app, port, group_name):
         if not row or row.data["run"] == run:
             return {"signed": False}
         user = await Users.get_user_by_id(row.user_id)
-        auth = await get_auth(row.user_id) if user else None
+        try:
+            auth = await get_auth(row.user_id) if user else None
+        except HTTPException as exc:
+            if exc.status_code != 401:
+                raise
+            auth = None
         if (not user or not await allowed() or not auth or not auth.session_stamp
                 or auth.session_stamp != row.data["stamp"] or await membership(user) != row.data["group_id"]):
             await AuthSessions.revoke(row.id, row.user_id)
@@ -171,7 +176,10 @@ def install(app, port, group_name):
             return {"signed": False}
         result = await create_signin_response(request, user, response=response, set_cookie=True,
                                                source=DEVICE, auth=auth, auth_time=0)
-        return {"signed": result.get("id") == user.id}
+        # 認証中に権限や所属が変わるとトリガーで登録が消える。作成した Cookie を送らない。
+        if result.get("id") != user.id or not await registered(request):
+            raise HTTPException(409, "アカウント設定が変わりました。再接続してください。")
+        return {"signed": True}
 
     # 同一オリジンの枠の中に標準画面をそのまま表示する。配布物の HTML やロゴは変更しない。
     ui = APIRouter()
@@ -191,7 +199,9 @@ def install(app, port, group_name):
         if request.headers.get("host") != host:
             raise HTTPException(403)
         if request.headers.get("sec-fetch-dest") == "iframe" and request.headers.get("sec-fetch-site") == "same-origin":
-            return await spa.app.get_response("index.html", request.scope)
+            page = await spa.app.get_response("index.html", request.scope)
+            page.headers["Cache-Control"] = "no-store"
+            return page
         return FileResponse(ASSETS/"account.html", headers={
             "Cache-Control": "no-store",
             "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",

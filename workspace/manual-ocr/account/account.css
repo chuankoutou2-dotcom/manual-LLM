@@ -5,9 +5,9 @@ header, #identity, nav { display: flex; align-items: center; gap: 12px; }
 header { padding: 10px 20px; justify-content: space-between; flex-wrap: wrap; }
 #identity { min-width: 0; }
 #kind { white-space: nowrap; border-radius: 6px; background: #e0ecec; color: #143b40; padding: 4px 10px; }
-[data-kind="temporary"] { background: #a1f4d6 !important; }
-[data-kind="saved"] { background: #c9e3ff !important; }
-[data-kind="admin"] { background: #ffdfac !important; }
+#kind[data-kind="temporary"] { background: #a1f4d6; }
+#kind[data-kind="saved"] { background: #c9e3ff; }
+#kind[data-kind="admin"] { background: #ffdfac; }
 #name { max-width: 24vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #policy { color: #c6e1de; font-size: 13px; }
 nav { gap: 8px; }
