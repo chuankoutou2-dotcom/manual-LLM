@@ -10,6 +10,8 @@ import sqlite3
 import stat
 import sys
 
+from operations import History
+
 GROUP = "終了時にチャットと専用添付を削除"
 VERSION = "0.14.3"
 UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
@@ -210,12 +212,15 @@ def serve(port):
         raise RuntimeError("Open WebUI の保存先が一致しません。")
     _local(state)
     with exclusive(state):
-        report(data)
+        history = History(state)
+        with history.track("cleanup"):
+            report(data)
         from browser_login import launch
         try:
             launch(port, GROUP, data / "webui.db")
         finally:
-            report(data)
+            with history.track("stop"), history.track("cleanup"):
+                report(data)
 
 
 if __name__ == "__main__":

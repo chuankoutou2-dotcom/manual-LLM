@@ -9,6 +9,9 @@ import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
+
+from operations import History, OperationMiddleware
 
 COOKIE = "manual_device"
 LIFETIME = 30 * 86400
@@ -60,7 +63,7 @@ def kind(role, group_id):
     return "temporary" if group_id else "saved"
 
 
-def install(app, port, group_name):
+def install(app, port, group_name, history):
     from sqlalchemy import select
     from open_webui.config import ENABLE_PASSWORD_AUTH
     from open_webui.internal.db import get_async_db
@@ -70,6 +73,7 @@ def install(app, port, group_name):
     from open_webui.utils.auth import create_signin_response, get_human_user, decode_token, get_token_user
     from open_webui.utils.mfa import get_auth, get_mfa_config
 
+    app.add_middleware(OperationMiddleware, history=history)
     run = secrets.token_urlsafe(24)
     host = f"127.0.0.1:{port}"
 
@@ -123,6 +127,15 @@ def install(app, port, group_name):
                 "registered": bool(row and row.user_id == user.id and row.data["group_id"] == group_id),
                 "device": bool(row), "run": run}
 
+    @router.post("/history")
+    def history_page(period: str = "", result: str = "", page: int = 1, user=Depends(get_human_user)):
+        if user.role != "admin":
+            raise HTTPException(403, "操作履歴は管理者専用です。")
+        try:
+            return history.read(period, result, page)
+        except (OSError, ValueError, sqlite3.Error):
+            raise HTTPException(400, "年月と操作履歴の保存先を確認してください。") from None
+
     @router.post("/enable")
     async def enable(request: Request, response: Response, user=Depends(get_human_user)):
         group_id = await membership(user)
@@ -158,6 +171,15 @@ def install(app, port, group_name):
         row = await registered(request)
         if not row or row.data["run"] == run:
             return {"signed": False}
+        try:
+            result = await auto_login(row, request, response)
+        except Exception:
+            await run_in_threadpool(history.record, "auto", False)
+            raise
+        await run_in_threadpool(history.record, "auto", result["signed"])
+        return result
+
+    async def auto_login(row, request, response):
         user = await Users.get_user_by_id(row.user_id)
         try:
             auth = await get_auth(row.user_id) if user else None
@@ -224,5 +246,7 @@ def launch(port, group_name, database):
     os.environ["WEBUI_SECRET_KEY"] = key.read_text()
     from open_webui.main import app
     reset_browsers(database)
-    install(app, port, group_name)
+    history = History(database.parent.parent)
+    install(app, port, group_name, history)
+    history.record("start", True)
     open_webui.serve(host="127.0.0.1", port=port)
