@@ -1,7 +1,7 @@
 ---
 status: in_progress
 owner: codex
-updated: 2026-12-25 03:22 UTC
+updated: 2026-12-25 03:25 UTC
 branch: codex/word-image-batch
 started: 2026-12-25 03:15 UTC
 base: de74f690ee5eedd6d6a4299b9bfc5ceec3c9c7b7
@@ -83,6 +83,18 @@ base: de74f690ee5eedd6d6a4299b9bfc5ceec3c9c7b7
 - 発見した不具合・修正・未解決事項: なし。実フォルダーには未接続。
 - 次の具体的操作・再開時の注意: 安全確認と全体試験を行い、使用方法と誤判定の限界を記録する。
 - 最後に確認したコミットID・リモート反映状況: ff030189c929ec0c4e9080bf5dd036be5410978b 一致。今回分は送信後に照合。
+- 中断理由・再開条件・担当交代の承認根拠: 中断・交代なし。
+
+### 2026-12-25 03:25 UTC [codex] 全体回帰試験
+
+- 完了・作業中・未着手: 一括と整理の実装・試験完了、手順書は未完成。
+- 機能別の実装済み／未実装、完成／未完成: 未完成。次の工程は下記。
+- 変更ファイルと理由・未保存範囲: test_image_folder.py と test_review.py で再照合、複数選択、透過余白、認証と改変拒否を追加。当枝で除外した変更なし。
+- 試験名・実行場所・コマンド・対象版: クラウドの当枝（88b19e0 からの変更を含む）、workspace/manual-ocr で python -m unittest discover、node --check review/folder.js と review/review.js、Playwright と Chromium で check_batch.py・check_folder.py・check_word_images.py・check_review.py
+- 検証済みの結果と未検証項目: 52件成功。幅1280・390で画面4種類の操作も成功。合成資料と模擬 AI を使用。Windows と実資料は未検証。
+- 発見した不具合・修正・未解決事項: 既知の制限は画像加工と未指定の Word。実機と実モデルは未検証。
+- 次の具体的操作・再開時の注意: 操作例と完全削除の注意を記載。
+- 最後に確認したコミットID・リモート反映状況: 88b19e01bde804b0426303a4e00180d548857ef1 一致。今回分は送信後に照合。
 - 中断理由・再開条件・担当交代の承認根拠: 中断・交代なし。
 
 ## 連絡

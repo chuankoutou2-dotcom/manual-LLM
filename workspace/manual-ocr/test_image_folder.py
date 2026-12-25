@@ -164,3 +164,57 @@ class FolderTests(unittest.TestCase):
         self.assertTrue(self.app.scan()["warnings"])
         with self.assertRaises(ValueError):
             self.app.preview("move", [self.key()])
+
+    def test_transparent_padding_and_reencoded(self):
+        frame = Image.new("RGBA", (180, 160))
+        with Image.open(self.used) as source:
+            frame.paste(source, (26, 32))
+        document(self.doc, png(frame))
+        self.app.scan()
+        self.assertEqual(self.app.entries[self.key(self.used.name)].status, "used")
+        self.assertEqual(self.app.entries[self.key()].status, "candidate")
+
+    def test_multiple_and_rescan(self):
+        extra = self.folder / "候補2.png"
+        extra.write_bytes(picture("green"))
+        self.app.scan()
+        ids = [self.key(), self.key(extra.name)]
+        plan = self.app.preview("move", ids)
+        self.app.scan()
+        with self.assertRaises(ValueError):
+            self.app.finish(plan["token"], True, "")
+        self.assertFalse(self.backup.exists())
+        for action in ["move", "restore"]:
+            plan = self.app.preview(action, [self.key(), self.key(extra.name)])
+            result = self.app.finish(plan["token"], True, "")
+            self.assertEqual(set(result["names"]), {extra.name, self.other.name})
+            self.app.scan()
+        self.assertEqual(extra.read_bytes(), picture("green"))
+        self.assertEqual(self.other.read_bytes(), picture("red"))
+
+    def test_api_boundaries(self):
+        import requests
+        from image_folder import folder_server
+        with folder_server([self.doc], self.folder) as url, requests.Session() as client:
+            client.trust_env = False
+            base, key = url.split("/#")
+            client.headers.update({"Origin": base, "Authorization": "Bearer " + key})
+
+            def post(route, data, status, headers=None):
+                result = client.post(base + route, json=data, headers=headers, timeout=10)
+                self.assertEqual(result.status_code, status)
+                return result.json()
+
+            post("/scan", {}, 403, {"Authorization": None})
+            post("/scan", {"folder": "/"}, 422)
+            state = post("/scan", {}, 200)
+            ids = [item["id"] for item in state["items"] if item["status"] == "candidate"]
+            plan = post("/plan", {"action": "move", "ids": ids}, 200)
+            commit = {"token": plan["token"], "approve": True, "phrase": ""}
+            post("/commit", commit, 403, {"Origin":"https://example.invalid"})
+            post("/commit", {**commit, "action": "delete"}, 422)
+            post("/commit", {**commit, "ids": ["../x"]}, 422)
+            post("/cancel", {"token":plan["token"]}, 200)
+            post("/commit", commit, 422)
+            self.assertTrue(self.other.exists())
+            self.assertFalse(self.backup.exists())

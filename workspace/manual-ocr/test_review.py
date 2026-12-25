@@ -84,3 +84,17 @@ class ReviewTests(unittest.TestCase):
                 self.post("/suggest", {"number": 1, "instruction": "短く"}, 422)
                 self.assertEqual(request.call_count, len(responses))
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+    def test_image_groups(self):
+        from PIL import Image
+        from word_images import encoded, png
+        image = encoded(png(Image.new("RGB", (1100, 150), "blue")))
+        group = {"numbers": [1, 2], "image": image}
+        for bad in ([group, group], [{**group, "numbers":[1, 1]}],
+                    [{**group, "numbers":[True]}], [{**group, "numbers":[3]}]):
+            self.post("/preview", {"changes": {}, "imageGroups": bad}, 422)
+        plan = self.post("/preview", {"changes": {}, "imageGroups": [group]})
+        self.assertEqual([item["number"] for item in plan["images"]], [1, 2])
+        self.assertEqual(plan["images"][0]["after"], plan["images"][1]["after"])
+        self.assertEqual(plan["cleanup"]["removed"], 1)
+        self.assertEqual([self.path], list(self.path.parent.iterdir()))
