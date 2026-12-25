@@ -28,8 +28,39 @@
       <div id="modes" hidden>
         <button id="texts">文章</button>
         <button id="pictures">画像</button>
+        <button id="pages">ページ数調整</button>
       </div>
       <section id="draft" class="layout">
+        <aside class="card" id="sectionSide" hidden>
+          <div class="find">
+            <h3>目次の項目 <small id="sectionsCount"></small></h3>
+            <p class="note">本文の見出しを文書順に表示します。</p>
+          </div>
+          <nav id="sections" aria-label="目次の項目"></nav>
+        </aside>
+        <article class="card" id="pagePanel" hidden>
+          <div class="panel">
+            <h3 id="sectionTitle" tabindex="-1"></h3>
+            <p id="sectionRange"></p>
+            <p id="layoutWarning" class="notice" hidden></p>
+            <div id="pageSettings">
+              <div class="ai">
+                <h3>現在のページ数</h3>
+                <p id="measured" role="status">まだ計測していません。</p>
+                <button id="measure">現在のページ数を測る</button>
+              </div>
+              <div class="row"><label for="targetPages">この項目の目標ページ数</label></div>
+              <input type="number" id="targetPages" min="1" step="1" inputmode="numeric" placeholder="例　2">
+              <p class="note">見出しから項目末尾までを数えます。他の項目と共有するページも1ページです。</p>
+              <p>本文と文字の大きさは保ちます。行間と段落の前後の余白を調整し、必要な場合は行内画像の表示サイズも変えます。</p>
+              <p class="note">計測用の一時コピーをこの PC で開きます。目標に合わない場合は保存できません。</p>
+            </div>
+          </div>
+          <footer id="pageActions">
+            <span class="note">調整には時間がかかる場合があります。</span>
+            <button class="primary" id="paginate">調整案を確認</button>
+          </footer>
+        </article>
         <aside class="card" id="imageSide" hidden>
           <div class="find">
             <h3>本文の画像</h3>
@@ -49,7 +80,7 @@
           </div>
           <nav id="list" aria-label="段落の一覧"></nav>
         </aside>
-        <article class="card">
+        <article class="card" id="editPanel">
           <div id="imagePanel" class="panel" hidden>
             <section id="batch" hidden>
               <h3 id="batchCount"></h3>

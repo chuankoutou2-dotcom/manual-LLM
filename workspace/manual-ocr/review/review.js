@@ -47,6 +47,7 @@ async function run(message, action) {
 }
 
 function step(index) {
+  $("modes").hidden = index !== 0;
   ["draft", "review", "done"].forEach((id, i) => {
     $(id).hidden = i !== index;
     const li = document.querySelectorAll("li")[i];
@@ -54,7 +55,7 @@ function step(index) {
     else li.removeAttribute("aria-current");
   });
   window.scrollTo(0, 0);
-  requestAnimationFrame(() => [$("after"), $("diffTitle"), $("success")][index].focus({preventScroll: true}));
+  requestAnimationFrame(() => [$("pagePanel").hidden ? $("after") : $("sectionTitle"), $("diffTitle"), $("success")][index].focus({preventScroll: true}));
 }
 
 function label(item) {
@@ -198,7 +199,9 @@ $("cancel").onclick = () => run("確認を取り消しています…", async ()
 $("approve").onclick = () => run("原本を照合し、別のファイルに保存しています…", async () => {
   try {
     const result = await post("/approve", {token: plan.token, approve: true});
-    $("success").textContent = result.count + "か所を修正した文書を保存しました";
+    $("success").textContent = plan.layout
+      ? "「" + plan.title + "」を" + plan.layout.after.count + "ページに調整して保存しました"
+      : result.count + "か所を修正した文書を保存しました";
     showCleanup("cleanupResult", result.cleanup);
     paths("saved", result);
     drafts.clear();
@@ -328,12 +331,85 @@ async function choose(image) {
   $("question").disabled = false;
 }
 
-function mode(pictures) {
-  for (const id of ["textSide", "textPanel", "scope"]) $(id).hidden = pictures;
-  for (const id of ["imagePanel", "imageSide"]) $(id).hidden = !pictures;
-  $("texts").setAttribute("aria-pressed", String(!pictures));
-  $("pictures").setAttribute("aria-pressed", String(pictures));
+function mode(pictures, pages = false) {
+  for (const id of ["textSide", "textPanel", "scope"]) $(id).hidden = pictures || pages;
+  for (const id of ["imagePanel", "imageSide"]) $(id).hidden = !pictures || pages;
+  $("editPanel").hidden = pages;
+  $("sectionSide").hidden = $("pagePanel").hidden = !pages;
+  $("texts").setAttribute("aria-pressed", String(!pictures && !pages));
+  $("pictures").setAttribute("aria-pressed", String(pictures && !pages));
+  $("pages").setAttribute("aria-pressed", String(pages));
 }
+
+let sections, section;
+
+function chooseSection(entry) {
+  section = entry;
+  for (const button of $("sections").children) {
+    if (button.value === String(entry.number)) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  }
+  const stop = sections.find(s => s.number > entry.number && s.level <= entry.level);
+  $("sectionTitle").textContent = entry.title;
+  $("sectionRange").textContent = "段落 " + entry.number + " から" +
+    (stop ? "「" + stop.title + "」（段落 " + stop.number + "）の直前まで" : "文書の末尾まで") +
+    "。下位の見出しも含みます。";
+  $("measured").textContent = "まだ計測していません。";
+  $("targetPages").value = "";
+}
+
+function showPages() {
+  mode(false, true);
+  const blocked = !sections.length || drafts.size || replacements.size;
+  $("layoutWarning").hidden = !blocked;
+  $("pageSettings").hidden = $("pageActions").hidden = Boolean(blocked);
+  if (!sections.length) {
+    $("sectionTitle").textContent = "見出しがありません";
+    $("layoutWarning").textContent = "Word で項目名に「見出し 1」「見出し 2」などを設定して保存し、開き直してください。";
+  } else {
+    if (blocked) $("layoutWarning").textContent =
+      "文章や画像の変更案が残っています。先に別名保存して編集済み文書を開くか、変更案を取り消してください。";
+    if (!section) chooseSection(sections[0]);
+  }
+}
+
+function pageCount(info) {
+  const span = info.start === info.end ? info.start : info.start + "〜" + info.end;
+  return info.count + "ページ（" + span + "ページ目・文書全体 " + info.total + "ページ）";
+}
+
+$("pages").onclick = showPages;
+$("measure").onclick = () => run("ページ数を測っています…", async () => {
+  const result = await post("/measure", {number: section.number});
+  $("measured").textContent = pageCount(result.before) + "　" + result.engine;
+});
+
+$("paginate").onclick = () => run("ページ数を測りながら調整しています…", async () => {
+  const target = $("targetPages").valueAsNumber;
+  if (!Number.isSafeInteger(target) || target < 1) throw new Error("目標は1以上の整数で指定してください。");
+  plan = await post("/paginate", {number: section.number, target});
+  const info = plan.layout;
+  $("diffTitle").textContent = "「" + plan.title + "」のページ数を確認";
+  const pair = element("div", "", "compare");
+  for (const [title, data] of [["変更前", info.before], ["変更後", info.after]]) {
+    const cell = element("div", "");
+    cell.append(element("h4", title), element("strong", pageCount(data)));
+    pair.append(cell);
+  }
+  const details = element("dl", "");
+  const rows = [
+    ["計測ソフト", info.engine],
+    ["段落の設定", info.paragraphs ? info.paragraphs + "段落　行間 " + info.line + " 倍、段落前 " +
+      info.beforePt + " pt・段落後 " + info.afterPt + " pt" : "変更なし"],
+    ["画像の表示サイズ", info.images ? info.images + "か所を元の " + info.percent + "% に変更（縦横比を維持）" : "変更なし"]
+  ];
+  for (const [title, value] of rows) details.append(element("dt", title), element("dd", value));
+  $("diff").replaceChildren(element("p", $("sectionRange").textContent), pair, details,
+    element("p", "後続の項目の開始ページが移動する場合があります。保存後、Word で目次のページ番号を更新してご確認ください。", "note"));
+  $("textLegend").hidden = $("cleanupPlan").hidden = true;
+  paths("paths", plan);
+  step(1);
+});
 
 async function showImages() {
   mode(true);
@@ -454,9 +530,22 @@ run("", async () => {
   $("vision").hidden = !data.ai;
   $("texts").disabled = !items.length;
   $("pictures").textContent = "画像（" + images.length + "）";
-  $("modes").hidden = !images.length;
+  $("pictures").hidden = !images.length;
+  $("modes").hidden = false;
+  sections = data.sections;
+  $("sectionsCount").textContent = sections.length + "件";
+  for (const entry of sections) {
+    const button = element("button", "");
+    button.value = entry.number;
+    button.style.paddingLeft = (14 + Math.min(entry.level - 1, 5) * 12) + "px";
+    button.append(element("small", "見出し " + entry.level + "　段落 " + entry.number),
+                  element("span", entry.title));
+    button.onclick = () => chooseSection(entry);
+    $("sections").append(button);
+  }
   if (items.length) { mode(false); select(items[0]); }
-  else { document.querySelector("main").hidden = false; await showImages(); }
+  else if (images.length) { document.querySelector("main").hidden = false; await showImages(); }
+  else showPages();
   document.querySelector("main").hidden = false;
 }).then(() => {
   if (!items) $("name").textContent = "文書を開けませんでした";
