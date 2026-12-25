@@ -264,3 +264,132 @@ C は会社が許可した検索窓口と通信制御が用意できたときだ
 起動コマンドの末尾に --web-search を付けます。9ページの管理下の試験だけを行います。「Web 検索」→「送信内容を確認」で検索語と宛先を読み、必要な場合だけ「今回だけ送信する」を押します。2分経過、取消、再検索、失敗後は再確認が必要です。
 
 **窓口の仕様**　HTTPS のフォーム POST で q と format=json を受信。JSON の results 配列に title、url、content を返す方式です。通常の検索ページ、手動の API キー指定、自動転送には対応しません。
+
+## 09　通信の可否を確認する
+
+### B　Docker の接続範囲
+
+7ページの PowerShell で次を実行します。Docker の既定の接続先が変わっていないことを確認してください。
+
+```powershell
+$id = docker compose ps -q ollama
+docker inspect $id --format '{{json .NetworkSettings.Networks}}'
+docker network inspect manual-llm-lab_isolated --format '{{.Internal}}'
+docker compose port ollama 11434
+curl.exe --noproxy "*" http://127.0.0.1:11434/api/tags
+```
+
+ネットワーク名が manual-llm-lab_isolated の1つだけで、Internal が true、公開先が 127.0.0.1:11434、最後の応答に2モデルが含まれることを確認します。いずれかが違えば停止します。内部ネットワークでもホストへの経路が残る場合があるため、これだけで外部遮断の証明にはなりません。
+
+### C　管理された試験回線での確認
+
+会社の許可を得た検証用ネットワークで、テスト用アカウントと架空の語句だけを使います。送信先の受付記録と会社の通信ログを照合できない場合、結果は「未確認」とします。
+
+| 操作 | 検索窓口の受付件数と合格条件 |
+| --- | --- |
+| 起動・資料検索・Word 編集 | 検索要求は0件。許可外の宛先への通信成功も0件 |
+| 検索語を入力して確認画面を開く | 0件。宛先が会社の承認した URL と一致 |
+| 「送信しない」または2分以上待つ | 0件。期限切れ後は再確認が必要 |
+| 「今回だけ送信する」を1回押す | 1件だけ。結果が画面内に表示され、追加のページ取得なし |
+| 語句の変更、再検索、送信失敗 | 新しく承認するまでは追加の送信が0件 |
+
+**ログの見方**　wf.msc の最上段を右クリック →「プロパティ」→ 使用中のプロファイル →「ログ」の「カスタマイズ」。会社の許可があれば変更前の値を控え、破棄パケットと成功した接続の記録を有効にします。表示されたログの場所で試験時刻・宛先・ポートを確認します。
+
+Windows の通信記録と HTTPS の検索要求件数は一致するとは限りません。許可外への拒否試験は社内の検証先で実施し、接続元のプロセスと遮断理由を管理者が照合します。アプリの操作履歴だけでは通信を証明できません。
+
+## 10　問題が起きたときに戻す
+
+### 1　外部への送信を止める
+
+機密資料を閉じ、会社の手順に従って通信を切り離します。アプリを起動した PowerShell で Ctrl＋C を1回押し、終了処理を待ちます。異常な送信が疑われる場合は試験時刻と状況を記録し、ログを消さずに社内の担当者へ連絡します。
+
+### 2　変更した部分だけを戻す
+
+| 変更したもの | 戻し方 |
+| --- | --- |
+| C　Web 検索 | 先に Python のブロック規則を再度有効化。MLLM-Web-Allow を無効化し、次回起動から --web-search を外す。 |
+| B　Docker | 下のコマンドで対象を確認して検証用の構成だけを終了。必要なら元の Windows 版 Ollama を起動。 |
+| A　送信規則 | wf.msc →「送信の規則」で11ページの控えと一致する自作の規則だけを選び「規則の無効化」。会社の規則には触れない。 |
+| ログ | 変更したプロファイルの記録設定を元の値に戻す。保存済みログは社内規程に従って管理。 |
+
+```powershell
+Set-Location 'D:\manual-LLM\docker-lab'
+docker compose ps
+docker compose down
+```
+
+対象が自分の検証用プロジェクトだけであることを確認した場合に限り、最後の行を実行します。コンテナと専用ネットワークが削除されます。ボリュームやモデルの削除オプションは付けません。
+
+### 3　原因を切り分ける
+
+- **画面が開かない**　アプリの起動エラー、8080 番の使用状況、入力したアドレスを確認します。外部向けの受信許可を追加しません。
+- **AI だけ動かない**　11434 番の重複、2モデルの有無、Ollama の起動状態を確認します。まず --ollama を外して資料検索を試します。
+- **検索だけ失敗する**　会社の許可、設定ファイルの場所、証明書、競合する規則を確認します。HTTPS の証明書検証は無効化しません。
+
+> **回線の復帰**　元の運用に必要な保護が戻り、資料や保留中の同期が意図せず送信されないことを確認してから、会社の手順で再接続します。
+
+## 11　作業記録と合否チェック
+
+このページを印刷して、該当する項目にチェックを付けます。利用しない構成には「対象外」と記入します。記入後の用紙とファイルは社内で保管し、GitHub へ送らないでください。
+
+| 記録項目 | 記入欄 |
+| --- | --- |
+| 作業日・担当者 | 　　　　　年　　　月　　　日　　／ |
+| OS ビルド・更新状況 | 　　　　　　　　　　　　　　　 |
+| 運用方法 | □ A　切断運用　　□ B　Docker 併用　　□ C　Web 検索 |
+| 変更前の記録の保管先 | 　　　　　　　　　　　　　　　 |
+| 規則名と対象プログラム | 　　　　　　　　　　　　　　　 |
+| 追加・変更した規則名 | 　　　　　　　　　　　　　　　 |
+
+### 基本確認
+
+- □　自分が変更してよい範囲、対応する OS とソフト、復旧方法を確認した。
+- □　起動時の待ち受け先と MLLM- で始まる規則が想定どおりだった。
+- □　切断中に本人の資料検索、文字認識、Word の承認と別名保存ができた。
+- □　使用する両モデルがローカルで動いた。実行時に追加取得はなかった。
+- □　通常起動では Web 検索が無効だった。承認前の送信はなかった。
+
+### B または C を使う場合の追加確認
+
+- □　B のネットワークは内部専用の1つだけ。Windows 側は PC 内に限定した。
+- □　C の接続先と通信制御を管理者と確認した。承認1回の検索要求は1件だった。
+- □　許可外への通信を管理下で試験した。IPv4・IPv6 と DNS の扱いを確認した。
+- □　再起動後も同じ結果になった。回線・VPN の変更後も確認した。
+
+| 判定 | 記入欄 |
+| --- | --- |
+| 結果 | □ 合格　　□ 保留　　□ 復旧済み |
+| 未確認項目と次の確認日 | 　　　　　　　　　　　　　　　 |
+
+**更新後の再試験**　Python、Ollama、ブラウザー、Docker の更新で exe の場所や通信経路が変わることがあります。更新のたびに3～5ページと該当する追加試験を見直します。
+
+## 12　仕様と確認先
+
+### この手順書の前提
+
+対象は EPSON Endeavor Pro9300、Windows 10 Enterprise、メモリ 128 GB、GeForce RTX 5070 Ti 16 GB、D ドライブに保存する構成です。Docker Desktop の導入と利用権、Windows の更新状況、社内規程への適合は個別の確認が必要です。
+
+| 項目 | 作成時に確認した範囲 |
+| --- | --- |
+| アプリ | 開発版 e661b51 の起動引数、待ち受け、モデル、検索先の設定、送信前の確認処理 |
+| Docker | クラウドの Docker Compose v2.40.3 で設定ファイルの構文と展開後の値を確認 |
+| 未検証 | 実機の Windows 規則、GPU、コンテナの起動とポート公開、実モデル、検索先、実資料 |
+
+### 会社の担当者と確認する公式ページ
+
+以下は導入前の確認先です。2026年12月25日の執筆時点では公式サイトの取得が HTTP 403 となり、最新版の本文は未確認です。各製品の現行要件を確認してから設定してください。
+
+| 発行元 | 参照項目 |
+| --- | --- |
+| Microsoft | [Windows 10 Enterprise のライフサイクル](https://learn.microsoft.com/ja-jp/lifecycle/products/windows-10-enterprise-and-education) |
+| Microsoft | [ファイアウォールの規則](https://learn.microsoft.com/ja-jp/windows/security/operating-system-security/network-security/windows-firewall/rules) |
+| Microsoft | [ファイアウォールのログ設定](https://learn.microsoft.com/ja-jp/windows/security/operating-system-security/network-security/windows-firewall/configure-logging) |
+| Docker | [Windows の導入条件と契約](https://docs.docker.com/desktop/setup/install/windows-install/) |
+| Docker | [GPU の利用条件](https://docs.docker.com/desktop/features/gpu/) ・ [内部ネットワーク](https://docs.docker.com/reference/cli/docker/network/create/) |
+| Docker | [ポートの公開先](https://docs.docker.com/engine/network/port-publishing/) ・ [Docker Desktop の通信](https://docs.docker.com/desktop/features/networking/) |
+| Ollama | [Docker での実行](https://docs.ollama.com/docker) ・ [ローカル利用の設定](https://docs.ollama.com/faq) |
+
+### 関連ファイル
+
+- [対象版のアプリの説明書](https://github.com/chuankoutou2-dotcom/manual-LLM/blob/e661b5109557220a99b7e3765458c22f88c90088/workspace/manual-ocr/README.md)
+- 設定例は compose.yaml です。手順書を読むだけでは PC やネットワークの設定は変わりません。
