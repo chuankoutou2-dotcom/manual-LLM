@@ -12,3 +12,5 @@ tessdata/
 # 合成文書で撮った説明書の画面例だけを管理する。
 !/guide/word-draft.png
 !/guide/word-review.png
+!/guide/word-batch.png
+!/guide/image-folder.png
