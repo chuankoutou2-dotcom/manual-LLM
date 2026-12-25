@@ -12,6 +12,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 import pypdfium2 as pdf
 
 MAX_BYTES = 50 * 1024**2
+MAX_WORD_BYTES = 64 * 1024**2
 MAX_PIXELS = 20_000_000
 MAX_PAGES = 100
 LANGUAGES = {"jpn", "eng"}
@@ -171,9 +172,14 @@ def read_pdf(raw):
                 page.close()
 
 
+def byte_limit(suffix):
+    return MAX_WORD_BYTES if suffix.lower() == ".docx" else MAX_BYTES
+
+
 def sections(raw, suffix):
-    if not raw or len(raw) > MAX_BYTES:
-        raise ValueError("空のファイルまたは50 MiB超のファイルです。")
+    limit = byte_limit(suffix)
+    if not raw or len(raw) > limit:
+        raise ValueError(f"空のファイルまたは{limit // 1024**2} MiB超のファイルです。")
     if suffix.lower() in {".docx", ".pptx"}:
         yield from read_office(raw, slides=suffix.lower() == ".pptx")
     elif suffix.lower() == ".pdf":
@@ -199,4 +205,4 @@ if __name__ == "__main__":
     path = parser.parse_args().file
     check_languages()
     with path.open("rb") as source:
-        print(extract(source.read(MAX_BYTES + 1), path.suffix))
+        print(extract(source.read(byte_limit(path.suffix) + 1), path.suffix))

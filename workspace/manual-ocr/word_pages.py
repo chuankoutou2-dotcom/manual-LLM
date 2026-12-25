@@ -13,7 +13,7 @@ from zipfile import ZipFile
 from lxml import etree
 import pypdfium2 as pdf
 
-from reader import WORD as W, MAX_BYTES
+from reader import WORD as W, MAX_WORD_BYTES
 from word_document import PART, _document, _xml
 from word_images import WP, A, PIC, R
 
@@ -308,8 +308,8 @@ def candidate(raw, section, headings, setting):
     if not paragraphs and not images:
         return None
     data = pack(raw, root)
-    if len(data) > MAX_BYTES:
-        raise ValueError("調整後の文書が50 MiB（約52.43 MB）を超えます。")
+    if len(data) > MAX_WORD_BYTES:
+        raise ValueError("調整後の文書が64 MiB（約67.11 MB）を超えます。")
     _document(data)
     return data, dict(line=round(line/240, 3), beforePt=before/20, afterPt=after/20,
                       percent=percent, paragraphs=paragraphs, images=images)

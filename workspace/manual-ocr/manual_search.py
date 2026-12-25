@@ -6,7 +6,7 @@ import re
 import unicodedata
 
 import local_models
-from reader import EXTENSIONS, MAX_BYTES, OCR_MESSAGES, sections
+from reader import EXTENSIONS, OCR_MESSAGES, byte_limit, sections
 
 NOT_FOUND = "指定した資料に該当箇所が見つかりませんでした。"
 MAX_QUESTION = 500
@@ -36,7 +36,7 @@ def terms(text):
 
 def passages(path):
     with path.open("rb") as source:
-        raw = source.read(MAX_BYTES + 1)
+        raw = source.read(byte_limit(path.suffix) + 1)
     for label, text in sections(raw, path.suffix):
         if "OCR" in label and text in OCR_MESSAGES:
             continue

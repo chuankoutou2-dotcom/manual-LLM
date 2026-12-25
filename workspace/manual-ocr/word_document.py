@@ -10,7 +10,7 @@ from zipfile import BadZipFile, ZipFile
 from lxml import etree
 
 import word_images as pictures
-from reader import MAX_BYTES, WORD
+from reader import MAX_WORD_BYTES, WORD, byte_limit
 
 PART = "word/document.xml"
 SPACE = "{http://www.w3.org/XML/1998/namespace}space"
@@ -131,8 +131,8 @@ def _render(raw, edits, images, cleanup):
             for name in changed.keys() - set(original.namelist()):
                 edited.writestr(name, changed[name])
         data = output.getvalue()
-        if len(data) > MAX_BYTES:
-            raise ValueError("編集後の文書が50 MiBを超えます。差し替え画像を小さくしてください。")
+        if len(data) > MAX_WORD_BYTES:
+            raise ValueError("編集後の文書が64 MiB（約67.11 MB）を超えます。差し替え画像を小さくしてください。")
         with ZipFile(BytesIO(data)) as copy:
             expected = (set(original.namelist()) - cleanup.removed) | changed.keys()
             if set(copy.namelist()) != expected or any(
@@ -161,10 +161,11 @@ def _read(path):
     _local(path)
     if not path.is_file():
         raise ValueError("指定した原本がありません。")
+    limit = byte_limit(path.suffix)
     with path.open("rb") as f:
-        data = f.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise ValueError("原本は50 MiB 以下にしてください。")
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"原本は{limit // 1024**2} MiB 以下にしてください。")
     return data
 
 

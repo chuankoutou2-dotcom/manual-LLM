@@ -15,7 +15,7 @@ from urllib.parse import unquote
 import local_models
 import manual_search
 from word_review import review_server, show_link
-from reader import EXTENSIONS, MAX_BYTES, check_languages, extract
+from reader import EXTENSIONS, byte_limit, check_languages, extract
 
 
 class LocalHandler(BaseHTTPRequestHandler):
@@ -42,14 +42,14 @@ class LocalReader(LocalHandler):
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= MAX_BYTES:
+            suffix = Path(unquote(self.headers.get("X-Filename", ""))).suffix
+            if not 0 < size <= byte_limit(suffix):
                 self.send_error(413)
                 return
             payload = self.rfile.read(size)
             if len(payload) != size:
                 self.send_error(400)
                 return
-            suffix = Path(unquote(self.headers.get("X-Filename", ""))).suffix
             text = extract(payload, suffix)
         except Exception as error:
             print("読み取り失敗", type(error).__name__, flush=True)

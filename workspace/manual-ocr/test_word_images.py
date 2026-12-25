@@ -73,7 +73,7 @@ class PictureTests(unittest.TestCase):
 
     def test_output_limit(self):
         token = self.review.preview({}, {"1": self.new})["token"]
-        with patch("word_document.MAX_BYTES", len(self.raw)):
+        with patch("word_document.MAX_WORD_BYTES", len(self.raw)):
             with self.assertRaisesRegex(ValueError, "編集後"):
                 self.review.finish(token, True)
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
