@@ -18,6 +18,7 @@ UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
 @contextmanager
 def exclusive(state):
     """同じ保存先で別のサーバーが稼働している間は、起動前の削除もしない。"""
+    _local(state / ".ui.lock")
     with (state / ".ui.lock").open("a+b") as lock:
         lock.seek(0)
         try:
@@ -106,8 +107,9 @@ def _keep_referenced(db, candidates):
     for (fid,) in db.execute("SELECT resource_id FROM access_grant WHERE resource_type='file'"):
         candidates.pop(fid, None)
     for table in ("chat", "chat_message", "shared_chat", "folder", "knowledge", "channel",
-                  "message", "note", "note_history", "model", "feedback", "comment", "user",
-                  "artifact", "canvas", "task", "automation"):
+                  "message", "note", "note_history", "model", "model_history", "feedback", "comment",
+                  "user", "artifact", "artifact_history", "canvas", "task", "task_history",
+                  "automation", "memory", "calendar_event", "prompt"):
         if not candidates:
             return
         for row in db.execute(f'SELECT * FROM "{table}"'):
@@ -120,6 +122,7 @@ def _keep_referenced(db, candidates):
 def _drain(db, uploads):
     # DB 確定後の電源断でも次回起動前に再試行。差し替わったファイルは消さない。
     with db:
+        db.execute("BEGIN IMMEDIATE")
         for fid, name, stamp in db.execute("SELECT id, name, stamp FROM manual_pending_upload").fetchall():
             path = uploads / name
             actual = _upload_stamp(uploads, fid, path)
@@ -130,7 +133,7 @@ def _drain(db, uploads):
             db.execute("DELETE FROM manual_pending_upload WHERE id=?", (fid,))
 
 
-def cleanup(data):
+def cleanup(data, *, show_policy=False):
     """ログイン情報を保持。対象者なしの既存環境には書き込まない。"""
     database, uploads = data / "webui.db", data / "uploads"
     _local(database)
@@ -152,9 +155,15 @@ def cleanup(data):
             db.execute("BEGIN IMMEDIATE")
             groups = db.execute('SELECT id FROM "group" WHERE name=?', (GROUP,)).fetchall()
             if not groups:
+                if show_policy:
+                    print(f"履歴は保存されます。自動削除グループ「{GROUP}」は未設定です。", flush=True)
                 return 0, 0
             if len(groups) != 1:
                 raise ValueError("自動削除グループの名前が重複しています。")
+            if show_policy:
+                members = db.execute("""SELECT COUNT(*) FROM user WHERE role='user' AND id IN
+                    (SELECT user_id FROM group_member WHERE group_id=?)""", groups[0]).fetchone()[0]
+                print(f"「{GROUP}」の対象は一般ユーザー {members} 人です。", flush=True)
             db.execute("CREATE TEMP TABLE expired(id TEXT PRIMARY KEY, owner TEXT NOT NULL)")
             db.execute("""INSERT INTO expired SELECT c.id, c.user_id FROM chat c
                 JOIN user u ON u.id=c.user_id WHERE u.role='user' AND u.id IN (
@@ -170,6 +179,8 @@ def cleanup(data):
                 db.execute("""CREATE TABLE IF NOT EXISTS manual_pending_upload(
                            id TEXT PRIMARY KEY, name TEXT NOT NULL, stamp TEXT NOT NULL)""")
                 for fid, path in candidates.items():
+                    if db.execute("SELECT 1 FROM file WHERE path=? AND id<>?", (str(path), fid)).fetchone():
+                        raise ValueError("複数の添付に同じ保存場所が登録されています。")
                     stamp = _upload_stamp(uploads, fid, path)
                     if stamp is not None:
                         db.execute("INSERT INTO manual_pending_upload VALUES (?,?,?)", (fid, path.name, stamp))
@@ -182,8 +193,10 @@ def cleanup(data):
 
 def report(data):
     try:
-        chats, uploads = cleanup(data)
-    except (OSError, sqlite3.Error, ValueError) as exc:
+        chats, uploads = cleanup(data, show_policy=True)
+    except ValueError as exc:
+        raise RuntimeError(f"履歴の整理を停止しました。{exc}") from exc
+    except (OSError, sqlite3.Error) as exc:
         raise RuntimeError("履歴整理が完了していません。起動を停止します。保存先と権限、対応版を確認してください。") from exc
     print(f"自動削除　チャット {chats} 件・専用添付 {uploads} 件", flush=True)
 
@@ -211,6 +224,8 @@ if __name__ == "__main__":
         raise SystemExit(0)
 
     signal.signal(signal.SIGTERM, stop)
+    if os.name == "nt":
+        signal.signal(signal.SIGBREAK, stop)
     try:
         serve(int(sys.argv[1]))
     except KeyboardInterrupt:
