@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 from operations import History, OperationMiddleware
+from web_search import Approvals, add_routes
 
 COOKIE = "manual_device"
 LIFETIME = 30 * 86400
@@ -86,6 +87,9 @@ def install(app, port, group_name, history):
 
     router = APIRouter(prefix="/manual", dependencies=[Depends(local)])
 
+    web = Approvals(os.environ.get("MANUAL_WEB_ENDPOINT"), history)
+    add_routes(router, web, get_human_user)
+
     async def membership(user):
         if user.role != "user" or user.archived_at:
             return None
@@ -123,7 +127,7 @@ def install(app, port, group_name, history):
             return {"kind": "guest", "run": run, "device": bool(row)}
         group_id = await membership(user)
         return {"kind": kind(user.role, group_id), "id": user.id, "name": user.name,
-                "enabled": bool(group_id and await allowed()),
+                "web": web.url, "enabled": bool(group_id and await allowed()),
                 "registered": bool(row and row.user_id == user.id and row.data["group_id"] == group_id),
                 "device": bool(row), "run": run}
 

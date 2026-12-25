@@ -13,6 +13,7 @@ from threading import Thread
 from urllib.parse import unquote
 
 from operations import History, STATE
+from web_search import load_endpoint
 import local_models
 import manual_search
 from word_review import review_server, show_link
@@ -236,6 +237,7 @@ def run_ui(command, env, state):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ollama", action="store_true", help="同じ PC の Ollama を使う")
+    parser.add_argument("--web-search", action="store_true", help="会社の許可済み接続先で都度承認の Web 検索を使う")
     parser.add_argument("--documents", type=Path, help="検索する資料フォルダー（直下のみ）")
     parser.add_argument("--word", type=Path, help="別名保存の対象にする Word 文書を1件指定")
     args = parser.parse_args()
@@ -246,6 +248,7 @@ if __name__ == "__main__":
     try:
         state = STATE
         history = History(state)
+        web_url = load_endpoint(state.parent / "web-search.json") if args.web_search else ""
         index = None
         if args.documents:
             print("指定された資料を読み取っています。", flush=True)
@@ -255,6 +258,8 @@ if __name__ == "__main__":
                 print(f"除外 {name!r} ({reason})")
         with local_reader(history) as (url, key), local_search(index, args.ollama, history) as search:
             command, env = ui_command(state, url, key, 8080, args.ollama, search)
+            if web_url:
+                env["MANUAL_WEB_ENDPOINT"] = web_url
             with review_server(args.word, args.ollama, history) as link:
                 show_link(link)
                 sys.exit(run_ui(command, env, state))

@@ -15,6 +15,7 @@ OPERATIONS = {
     "login": "ログイン", "logout": "ログアウト", "password": "パスワード変更",
     "account": "アカウント作成", "group": "グループ設定",
     "auto": "自動ログイン", "enable": "自動ログイン登録", "disable": "自動ログイン解除",
+    "web": "Web 検索", "web_cancel": "Web 検索の取消",
     "chat": "チャット作成", "remove": "チャット削除", "message": "チャット送信受付",
     "upload": "添付受付", "read": "添付資料の読み取り", "search": "資料検索",
     "document": "Word 文書を開く", "preview": "Word 変更案の確認", "cancel": "Word 変更の取消",
