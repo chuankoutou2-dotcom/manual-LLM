@@ -211,9 +211,9 @@ def serve(port):
     _local(state)
     with exclusive(state):
         report(data)
-        import open_webui
+        from browser_login import launch
         try:
-            open_webui.serve(host="127.0.0.1", port=port)
+            launch(port, GROUP, data / "webui.db")
         finally:
             report(data)
 
