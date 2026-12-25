@@ -1,7 +1,7 @@
 ---
 status: in_progress
 owner: codex
-updated: 2026-12-25 03:08 UTC
+updated: 2026-12-25 03:10 UTC
 branch: codex/word-image-cleanup
 started: 2026-12-25 03:05 UTC
 base: e0a8a587c15f3da8b31a50be450448c79dda1a4f
@@ -70,6 +70,18 @@ base: e0a8a587c15f3da8b31a50be450448c79dda1a4f
 - 発見した不具合・修正・未解決事項: 失敗なし。資料の墨消しは対象外。
 - 次の具体的操作・再開時の注意: 承認前と完了後に削除件数と保持件数を示す。
 - 最後に確認したコミットID・リモート反映状況: bc0eb2a307144f8653c9715b665a7a8bfb921ff5 一致。今回分は送信後に照合。
+- 中断理由・再開条件・担当交代の承認根拠: 中断・交代なし。
+
+### 2026-12-25 03:10 UTC [codex] 画面と結合試験
+
+- 完了・作業中・未着手: 削除・保持の表示と回帰試験完了。手順書が未完成。
+- 機能別の実装済み／未実装、完成／未完成: 未完成。次の工程は下記。
+- 変更ファイルと理由・未保存範囲: review/index.html、review/review.js、review/review.css、check_word_images.py に承認時の案内と検証を追加。当枝で除外した変更なし。
+- 試験名・実行場所・コマンド・対象版: クラウドの当枝（35fdaf8 からの変更を含む）、workspace/manual-ocr で python -m unittest discover、node --check review/review.js、CHROMIUM_PATH=/usr/bin/chromium で check_word_images.py と check_review.py を Python 3.12 と導入済み Playwright で実行
+- 検証済みの結果と未検証項目: 40件成功。幅1280・390で両画面に成功。原本、バックアップ、フォルダー内の元画像と選択画像をバイト単位で照合。単独の画像出力なし。Windows と実資料は未検証。
+- 発見した不具合・修正・未解決事項: なし。模擬 AI 使用。
+- 次の具体的操作・再開時の注意: 利用者向けに残る画像と削除対象を区別して記載。
+- 最後に確認したコミットID・リモート反映状況: 35fdaf839eb31ce47089ce7815292e012ab9c3ba 一致。今回分は送信後に照合。
 - 中断理由・再開条件・担当交代の承認根拠: 中断・交代なし。
 
 ## 連絡

@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from PIL import Image
 from playwright.sync_api import sync_playwright, expect
@@ -56,12 +57,15 @@ def check(browser, folder, width):
         page.click("#preview")
         expect(page.locator("#diffTitle")).to_have_text("2か所の変更を確認")
         expect(page.locator("#diff img")).to_have_count(2)
+        expect(page.locator("#cleanupPlan")).to_contain_text("削除 0 件・保持 1 件")
+        expect(page.locator(".disposition")).to_contain_text("残します")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.click("#cancel")
         assert list(folder.iterdir()) == [path]
         page.click("#preview")
         page.click("#approve")
         expect(page.locator("#success")).to_contain_text("2か所")
+        expect(page.locator("#cleanupResult")).to_contain_text("削除 0 件・保持 1 件")
         backup, output = map(Path, page.locator("#saved dd").all_text_contents())
         assert backup.read_bytes() == raw == path.read_bytes()
         saved = Review(output)
@@ -71,6 +75,39 @@ def check(browser, folder, width):
         assert not errors, errors
         page.close()
         print(width, "画像・本文同時保存 OK")
+
+    # 編集済みファイルを再度開き、最後の使用箇所を差し替える。
+    old_file, new_file = folder / "元画像.png", folder / "差し替え画像.png"
+    old_file.write_bytes(sample_image())
+    new_file.write_bytes(upload["buffer"])
+    with review_server(output) as url:
+        page = browser.new_page(viewport={"width": width, "height": 850})
+        page.set_default_timeout(7000)
+        page.goto(url)
+        page.click("#pictures")
+        expect(page.locator("#imageTitle")).to_have_text("画像 1　段落 2")
+        page.set_input_files("#upload", new_file)
+        expect(page.locator("#pair img")).to_have_count(2)
+        page.click("#preview")
+        expect(page.locator("#cleanupPlan")).to_contain_text("削除 1 件・保持 0 件")
+        expect(page.locator(".disposition")).to_contain_text("内部から削除します")
+        expect(page.locator("#textLegend")).to_be_hidden()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.click("#approve")
+        expect(page.locator("#cleanupResult")).to_contain_text("削除 1 件・保持 0 件")
+        last_backup, last_output = map(Path, page.locator("#saved dd").all_text_contents())
+        assert last_backup.read_bytes() == output.read_bytes()
+        assert set(folder.rglob("*.png")) == {old_file, new_file}
+        assert old_file.read_bytes() == sample_image()
+        assert new_file.read_bytes() == upload["buffer"]
+        assert {p for p in folder.rglob("*") if p.is_file()} == {
+            path, backup, output, old_file, new_file, last_backup, last_output
+        }
+        with ZipFile(last_output) as archive:
+            assert saved.images[1]["path"] not in archive.namelist()
+            assert all(old_file.read_bytes() != archive.read(n) for n in archive.namelist() if n.startswith("word/media/"))
+        page.close()
+        print(width, "最後の配置を差し替え、削除予定・結果、内部ファイル、外部の PNG 2枚の保持 OK")
 
 
 if __name__ == "__main__":

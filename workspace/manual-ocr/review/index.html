@@ -101,8 +101,9 @@
       <section class="card" id="review" hidden>
         <div class="panel">
           <h3 id="diffTitle" tabindex="-1"></h3>
-          <p>削除した文字には取り消し線を、追加した文字には下線を付けています。</p>
+          <p id="textLegend">削除した文字には取り消し線を、追加した文字には下線を付けています。</p>
           <div id="diff"></div>
+          <div id="cleanupPlan" class="cleanup" hidden></div>
           <h3>保存先</h3>
           <dl id="paths"></dl>
           <p class="notice">原本は上書きしません。数値・警告・操作の順序を確認してください。文字数の変化で改ページや図の位置が変わることがあります。</p>
@@ -115,6 +116,7 @@
       <section class="card panel" id="done" hidden>
         <h3 id="success" tabindex="-1"></h3>
         <p>原本はそのままです。編集済みの文書を Word で開き、画像と改ページの位置をご確認ください。</p>
+        <div id="cleanupResult" class="cleanup" hidden></div>
         <dl id="saved"></dl>
         <p class="note">この画面を閉じて終了できます。追加で修正するときは、編集済みの文書を指定して起動してください。</p>
       </section>

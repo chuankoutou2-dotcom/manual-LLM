@@ -116,3 +116,8 @@ h3 + p { margin-top: 10px; color: var(--muted); }
   #gallery { max-height: 170px; }
   .picture img { height: 120px; }
 }
+
+.disposition { margin-top: 10px; font-size: .92rem; }
+.cleanup { margin: 16px 0 24px; padding: 14px 18px; background: var(--pale); border-radius: 8px; }
+.cleanup strong { color: var(--teal); }
+.cleanup p { margin-top: 4px; font-size: .92rem; }

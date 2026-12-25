@@ -157,10 +157,25 @@ $("adopt").onclick = () => {
   $("after").scrollIntoView({block: "nearest"});
 };
 
+function showCleanup(id, {removed, retained}) {
+  const box = $(id);
+  box.hidden = !removed && !retained;
+  const title = id === "cleanupPlan" ? "編集済み文書での処理予定" : "編集済み文書での処理結果";
+  box.replaceChildren(
+    element("strong", title + "　元画像の削除 " + removed + " 件・保持 " + retained + " 件"),
+    element("p", "複数箇所で共有する画像は1件と数えます。原本とバックアップには元画像が残ります。フォルダー内の画像ファイルは変更しません。")
+  );
+  if (retained) {
+    box.append(element("p", "他の箇所で使う元画像は、編集済みの文書にも残ります。"));
+  }
+}
+
 $("preview").onclick = () => run("変更箇所を確認しています…", async () => {
   plan = await post("/preview", {changes: Object.fromEntries(drafts), images: Object.fromEntries(replacements)});
   $("diffTitle").textContent = (plan.changes.length + plan.images.length) + "か所の変更を確認";
   $("diff").replaceChildren(...plan.changes.map(compare), ...plan.images.map(imageChange));
+  $("textLegend").hidden = !plan.changes.length;
+  showCleanup("cleanupPlan", plan.cleanup);
   paths("paths", plan);
   step(1);
 });
@@ -178,6 +193,7 @@ $("approve").onclick = () => run("原本を照合し、別のファイルに保�
   try {
     const result = await post("/approve", {token: plan.token, approve: true});
     $("success").textContent = result.count + "か所を修正した文書を保存しました";
+    showCleanup("cleanupResult", result.cleanup);
     paths("saved", result);
     drafts.clear();
     step(2);
@@ -222,7 +238,10 @@ function imageChange(change) {
   const block = element("div", "", "change");
   const pair = element("div", "", "compare");
   pair.append(...imagePair(change.before, change.after));
-  block.append(element("strong", caption(change)), pair);
+  const message = change.removeOriginal
+    ? "元画像は使われなくなるため、編集済み文書の内部から削除します。"
+    : "元画像は他の箇所でも使われているため、編集済み文書に残します。";
+  block.append(element("strong", caption(change)), pair, element("p", message, "disposition"));
   return block;
 }
 
