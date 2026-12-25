@@ -1,6 +1,9 @@
 """本文の画像配置を文書順に識別し、選択した参照だけを変更する。"""
 from base64 import b64decode, b64encode
+from dataclasses import dataclass
 from io import BytesIO
+import posixpath
+from urllib.parse import unquote
 from uuid import uuid4
 from zipfile import ZipFile
 
@@ -103,11 +106,94 @@ def fit(item, value):
     return png(canvas)
 
 
-def parts(root, archive, replacements, parse):
+@dataclass(frozen=True)
+class Cleanup:
+    links: frozenset[str] = frozenset()
+    removed: frozenset[str] = frozenset()
+    retained: frozenset[str] = frozenset()
+
+    def counts(self):
+        return {"removed": len(self.removed), "retained": len(self.retained)}
+
+
+def _part_key(name):
+    return posixpath.normpath("/" + unquote(name)).lstrip("/").casefold()
+
+
+def _target(rels_name, link):
+    # OPC の参照先は .rels の親部品からの相対パス、またはパッケージ絶対パス。
+    if link.get("TargetMode", "Internal") == "External":
+        return None
+    base = posixpath.dirname(posixpath.dirname(rels_name))
+    target = link.get("Target", "").split("#", 1)[0].split("?", 1)[0]
+    return _part_key(posixpath.join(base, target))
+
+
+def _references(archive, parse, ignore=frozenset()):
+    # ヘッダー、フッター、注釈、図表など別の部品からの参照も対象とする。
+    for name in archive.namelist():
+        if not name.lower().endswith(".rels"):
+            continue
+        for link in parse(archive.read(name)):
+            if name == RELS and link.get("Id") in ignore:
+                continue
+            target = _target(name, link)
+            if target:
+                yield target
+
+
+def cleanup_plan(root, archive, replacements, parse):
+    """プレビュー専用の XML で、選択された配置だけを外した後の参照を調べる。"""
+    candidates = set()
+    for number, blip, item in placements(root, archive, parse):
+        if number in replacements:
+            candidates.add(item["path"])
+            del blip.attrib[R + "embed"]
+    # 一覧に出ない切り抜き画像、VML、代替表示などで同じ ID が使われることがある。
+    used = {value for node in root.iter() for value in node.attrib.values()}
+    keys = {_part_key(name) for name in candidates}
+    if sum(_part_key(name) in keys for name in archive.namelist()) != len(keys):
+        raise ValueError("元画像のファイル名を一意に判定できません。")
+    links = set()
+    seen = set()
+    for link in parse(archive.read(RELS)):
+        rid = link.get("Id")
+        if not rid:
+            continue
+        if rid in seen:
+            raise ValueError("本文の関連 ID が重複しているため、画像を差し替えられません。")
+        seen.add(rid)
+        if (rid not in used and link.get("Type", "").endswith("/image")
+                and _target(RELS, link) in keys):
+            links.add(rid)
+    referenced = set(_references(archive, parse, links))
+    removed = frozenset(name for name in candidates if _part_key(name) not in referenced)
+    return Cleanup(frozenset(links), removed, frozenset(candidates - removed))
+
+
+def verify_cleanup(archive, cleanup, parse):
+    names = set(archive.namelist())
+    removed = {_part_key(name) for name in cleanup.removed}
+    if (cleanup.removed & names or not cleanup.retained <= names
+            or removed.intersection(_references(archive, parse))
+            or any(link.get("Id") in cleanup.links for link in parse(archive.read(RELS)))
+            or any(_part_key(e.get("PartName", "")) in removed
+                   for e in parse(archive.read(TYPES)))):
+        raise ValueError("元画像の削除結果が確認内容と一致しないため、保存を中止しました。")
+
+
+def parts(root, archive, replacements, parse, cleanup):
     if not replacements:
         return {}
     rels = parse(archive.read(RELS))
     types = parse(archive.read(TYPES))
+    for link in list(rels):
+        if link.get("Id") in cleanup.links:
+            rels.remove(link)
+    removed = {_part_key(name) for name in cleanup.removed}
+    for entry in list(types):
+        if _part_key(entry.get("PartName", "")) in removed:
+            types.remove(entry)
     result = {}
     for n, blip, _ in placements(root, archive, parse):
         if n not in replacements:

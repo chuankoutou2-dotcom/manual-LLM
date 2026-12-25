@@ -111,7 +111,7 @@ def _replace(nodes, before, after):
             node.set(SPACE, "preserve")
 
 
-def _render(raw, edits, images):
+def _render(raw, edits, images, cleanup):
     root = _document(raw)
     paragraphs = _editable(root)
     for number, after in edits.items():
@@ -119,11 +119,13 @@ def _render(raw, edits, images):
         _replace(nodes, before, after)
     output = BytesIO()
     with ZipFile(BytesIO(raw)) as original:
-        changed = pictures.parts(root, original, images, _xml)
+        changed = pictures.parts(root, original, images, _xml, cleanup)
         changed[PART] = etree.tostring(root, encoding="UTF-8", xml_declaration=True, standalone=True)
         with ZipFile(output, "w") as edited:
             for entry in original.infolist():
                 name = entry.filename
+                if name in cleanup.removed:
+                    continue
                 payload = changed[name] if name in changed else original.read(entry)
                 edited.writestr(name, payload, compress_type=entry.compress_type)
             for name in changed.keys() - set(original.namelist()):
@@ -132,11 +134,14 @@ def _render(raw, edits, images):
         if len(data) > MAX_BYTES:
             raise ValueError("編集後の文書が50 MiBを超えます。差し替え画像を小さくしてください。")
         with ZipFile(BytesIO(data)) as copy:
-            if set(copy.namelist()) != set(original.namelist()) | changed.keys() or any(
+            expected = (set(original.namelist()) - cleanup.removed) | changed.keys()
+            if set(copy.namelist()) != expected or any(
                 copy.read(name) != (changed[name] if name in changed else original.read(name))
                 for name in copy.namelist()
             ):
                 raise ValueError("画像や関連ファイルの照合に失敗しました。")
+            if images:
+                pictures.verify_cleanup(copy, cleanup, _xml)
     actual = _editable(_document(data))
     if actual.keys() != paragraphs.keys() or any(
         actual[n][1] != edits.get(n, item[1]) for n, item in paragraphs.items()
@@ -183,6 +188,7 @@ class Proposal:
     token: str
     edits: tuple[tuple[int, str], ...]
     images: tuple[tuple[int, bytes], ...]
+    cleanup: pictures.Cleanup
     backup: Path
     output: Path
 
@@ -252,9 +258,17 @@ class Review:
         output = self.path.parent / "outputs" / f"{name}_編集済み.docx"
         for target in (backup, output):
             _local(target)
-        self.pending = Proposal(secrets.token_urlsafe(32), tuple(edits.items()), tuple(replacements.items()), backup, output)
+        cleanup = pictures.Cleanup()
+        if replacements:
+            with ZipFile(BytesIO(self.raw)) as archive:
+                cleanup = pictures.cleanup_plan(_document(self.raw), archive, replacements, _xml)
+            for comparison in comparisons:
+                path = self.images[comparison["number"]]["path"]
+                comparison["removeOriginal"] = path in cleanup.removed
+        self.pending = Proposal(secrets.token_urlsafe(32), tuple(edits.items()), tuple(replacements.items()),
+                                cleanup, backup, output)
         return {"token": self.pending.token, "changes": differences, "images": comparisons,
-                "original": str(self.path), "backup": str(backup), "output": str(output)}
+                "cleanup": cleanup.counts(), "original": str(self.path), "backup": str(backup), "output": str(output)}
 
     def finish(self, token, approve):
         plan = self.pending
@@ -268,10 +282,10 @@ class Review:
             _local(target)
             if target.exists():
                 raise ValueError("保存先に同名のファイルがあります。上書きしません。")
-        edited = _render(self.raw, dict(plan.edits), dict(plan.images))
+        edited = _render(self.raw, dict(plan.edits), dict(plan.images), plan.cleanup)
         self._check_original()
         _write_new(plan.backup, self.raw)
         self._check_original()
         _write_new(plan.output, edited)
         return {"saved": True, "count": len(plan.edits) + len(plan.images),
-                "backup": str(plan.backup), "output": str(plan.output)}
+                "cleanup": plan.cleanup.counts(), "backup": str(plan.backup), "output": str(plan.output)}
