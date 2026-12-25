@@ -12,6 +12,7 @@ import sys
 from threading import Thread
 from urllib.parse import unquote
 
+from operations import History, STATE
 import local_models
 import manual_search
 from word_review import review_server, show_link
@@ -50,7 +51,8 @@ class LocalReader(LocalHandler):
             if len(payload) != size:
                 self.send_error(400)
                 return
-            text = extract(payload, suffix)
+            with self.server.history.track("read"):
+                text = extract(payload, suffix)
         except Exception as error:
             print("読み取り失敗", type(error).__name__, flush=True)
             self.send_error(422, "Cannot read this document")
@@ -107,7 +109,8 @@ class LocalSearch(LocalHandler):
         except (ValueError, TypeError, KeyError, IndexError):
             self.send_error(400)
             return
-        text = manual_search.answer(self.server.index, last["content"], self.server.generate)
+        with self.server.history.track("search"):
+            text = manual_search.answer(self.server.index, last["content"], self.server.generate)
         stream = payload.get("stream", True)
         reply = {"model": SEARCH_ID, "message": {"role": "assistant", "content": text}, "done": not stream}
         if stream:
@@ -137,9 +140,10 @@ def enable_search(env, url, key):
 
 
 @contextmanager
-def local_service(handler, index=None, generate=False):
+def local_service(handler, index=None, generate=False, history=None):
     # PDFium は複数のスレッドで同時に呼ばない。読み取り要求を順番に処理する。
     with HTTPServer(("127.0.0.1", 0), handler) as server:
+        server.history = history or History()
         server.index = index
         server.generate = generate
         key = secrets.token_urlsafe(32)
@@ -153,16 +157,16 @@ def local_service(handler, index=None, generate=False):
             thread.join()
 
 
-def local_reader():
-    return local_service(LocalReader)
+def local_reader(history=None):
+    return local_service(LocalReader, history=history)
 
 
 @contextmanager
-def local_search(index, generate=False):
+def local_search(index, generate=False, history=None):
     if index is None:
         yield None
     else:
-        with local_service(LocalSearch, index, generate) as endpoint:
+        with local_service(LocalSearch, index, generate, history) as endpoint:
             yield endpoint
 
 
@@ -240,7 +244,8 @@ if __name__ == "__main__":
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         sys.exit(f"Tesseract と jpn・eng の設定を確認してください。{error}")
     try:
-        state = Path(__file__).resolve().parent / "private" / "ui"
+        state = STATE
+        history = History(state)
         index = None
         if args.documents:
             print("指定された資料を読み取っています。", flush=True)
@@ -248,9 +253,9 @@ if __name__ == "__main__":
             print(f"検索対象 {index.files} 件、読み取り不可 {len(index.skipped)} 件", flush=True)
             for name, reason in index.skipped:
                 print(f"除外 {name!r} ({reason})")
-        with local_reader() as (url, key), local_search(index, args.ollama) as search:
+        with local_reader(history) as (url, key), local_search(index, args.ollama, history) as search:
             command, env = ui_command(state, url, key, 8080, args.ollama, search)
-            with review_server(args.word, args.ollama) as link:
+            with review_server(args.word, args.ollama, history) as link:
                 show_link(link)
                 sys.exit(run_ui(command, env, state))
     except (ValueError, OSError) as error:

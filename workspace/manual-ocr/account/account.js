@@ -34,6 +34,8 @@ function display(state) {
   element("name").textContent = state.name || "";
   element("enable").hidden = !state.enabled || state.device;
   element("disable").hidden = !state.device;
+  element("history").hidden = state.kind !== "admin";
+  if (state.kind !== "admin" && journal.open) journal.close();
   element("switch").hidden = !state.id;
   element("retry").hidden = state.kind !== "offline";
 }
@@ -46,6 +48,7 @@ async function update(first = false) {
     if (first) await post("/manual/open");
     const next = await post("/manual/status");
     if (current && (current.run !== next.run || (current.id && current.id !== next.id))) {
+      journal.close();
       location.replace("/");
       return;
     }
@@ -92,4 +95,70 @@ window.addEventListener("pageshow", event => { if (event.persisted) location.rel
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && current && element("retry").hidden) update();
 });
+const journal = element("journal");
+const year = element("year");
+const month = element("month");
+const outcome = element("outcome");
+let periods = [];
+let page = 1;
+let revision = 0;
+
+function setMonths(selected) {
+  const list = periods.filter(period => period.startsWith(year.value + "-"));
+  month.replaceChildren(...list.map(period => new Option(period.slice(5) + "月", period)));
+  if (selected) month.value = selected;
+}
+
+async function loadHistory(number = 1, period = month.value) {
+  const request = ++revision;
+  const query = new URLSearchParams({period, result: outcome.value, page: number});
+  element("prev").disabled = element("next").disabled = true;
+  element("notice").textContent = "操作履歴を確認中…";
+  element("rows").replaceChildren();
+  try {
+    const data = await post("/manual/history?" + query);
+    if (request !== revision || !journal.open) return;
+    periods = data.periods;
+    page = data.page;
+    const years = [...new Set(periods.map(value => value.slice(0, 4)))];
+    year.replaceChildren(...years.map(y => new Option(y + "年", y)));
+    year.value = data.period.slice(0, 4);
+    setMonths(data.period);
+    const offset = (page - 1) * data.size;
+    const end = offset + data.rows.length;
+    element("notice").textContent = data.rows.length
+      ? "全 " + data.total + " 件中 " + (offset + 1) + "〜" + end + " 件"
+      : "該当する操作履歴はありません。";
+    for (const [stamp, action, result] of data.rows) {
+      const row = element("rows").insertRow();
+      row.insertCell().textContent = stamp;
+      row.insertCell().textContent = action;
+      const badge = document.createElement("span");
+      badge.textContent = result;
+      badge.classList.toggle("failed", result === "失敗");
+      row.insertCell().append(badge);
+    }
+    journal.querySelector(".list").scrollTop = 0;
+    element("prev").disabled = page === 1;
+    element("next").disabled = end >= data.total;
+  } catch (error) {
+    if (request === revision) element("notice").textContent = error.message;
+  }
+}
+
+element("history").onclick = () => {
+  outcome.value = "";
+  journal.showModal();
+  loadHistory(1, "");
+};
+element("close").onclick = () => journal.close();
+journal.onclose = () => {
+  revision++;
+  periods = [];
+  for (const id of ["year", "month", "rows", "notice"]) element(id).replaceChildren();
+};
+year.onchange = () => { setMonths(); loadHistory(); };
+month.onchange = outcome.onchange = element("refresh").onclick = () => loadHistory();
+element("prev").onclick = () => loadHistory(page - 1);
+element("next").onclick = () => loadHistory(page + 1);
 update(true);

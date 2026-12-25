@@ -8,6 +8,7 @@ import secrets
 import sys
 from threading import Event, Lock, Thread
 
+from operations import History, STATE
 import local_models
 import reader
 import word_images as pictures
@@ -141,12 +142,27 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def review_server(path, ollama=False):
+def review_server(path, ollama=False, history=None):
     if path is None:
         yield None
         return
-    review = Review(path)
-    with local_page(review, ASSETS, lambda route, data: dispatch(review, ollama, route, data)) as url:
+    history = history or History()
+    with history.track("document"):
+        review = Review(path)
+
+    def execute(route, data):
+        event = route.removeprefix("/") if route in {
+            "/measure", "/paginate", "/ocr", "/ask", "/suggest", "/preview", "/cancel", "/approve"
+        } else None
+        if route == "/approve" and review.pending:
+            if review.pending.layout is not None:
+                event = "layout"
+            elif review.pending.images:
+                event = "replace"
+        with history.track(event):
+            return dispatch(review, ollama, route, data)
+
+    with local_page(review, ASSETS, execute) as url:
         yield url
 
 
@@ -184,7 +200,7 @@ if __name__ == "__main__":
     parser.add_argument("--ollama", action="store_true", help="同じ PC の Qwen3 14B で修正案を作る")
     args = parser.parse_args()
     try:
-        with review_server(args.document, args.ollama) as url:
+        with review_server(args.document, args.ollama, History(STATE)) as url:
             show_link(url)
             Event().wait()
     except (ValueError, OSError) as error:

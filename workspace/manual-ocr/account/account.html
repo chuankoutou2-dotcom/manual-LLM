@@ -15,12 +15,41 @@
       <span id="policy"></span>
     </div>
     <nav aria-label="アカウント操作">
+      <button hidden id="history">操作履歴</button>
       <button hidden id="enable">自動ログインを設定</button>
       <button hidden id="disable">自動ログインを解除</button>
       <button hidden id="switch">アカウント切替</button>
       <button hidden id="retry">再接続</button>
     </nav>
   </header>
+  <dialog id="journal" aria-labelledby="heading">
+    <div class="title">
+      <h1 id="heading">操作履歴</h1>
+      <button id="close">閉じる</button>
+    </div>
+    <div class="filters">
+      <select id="year" aria-label="年"></select>
+      <select id="month" aria-label="月"></select>
+      <select id="outcome" aria-label="結果">
+        <option value="">すべての結果</option>
+        <option>成功</option>
+        <option>失敗</option>
+      </select>
+      <button id="refresh">更新</button>
+    </div>
+    <p id="notice" role="status"></p>
+    <div class="list" tabindex="0" aria-label="操作履歴の一覧" role="region">
+      <table>
+        <thead><tr><th>日時</th><th>操作の種類</th><th>結果</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <footer>
+      <span>全アカウントの操作を新しい順に表示</span>
+      <button id="prev">前へ</button>
+      <button id="next">次へ</button>
+    </footer>
+  </dialog>
   <iframe id="webui" title="Open WebUI"></iframe>
   <noscript>ご利用には JavaScript が必要です。</noscript>
 </body>

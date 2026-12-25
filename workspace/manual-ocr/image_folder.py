@@ -13,6 +13,7 @@ from zipfile import ZipFile
 
 from PIL import Image
 
+from operations import History, STATE
 from word_document import _document, _local, _read, _xml
 from word_images import _part_key, _target, encoded, pixels, png
 from word_review import local_page
@@ -249,7 +250,7 @@ class ImageFolder:
         raise ValueError("画像整理の要求が不正です。")
 
 
-def folder_server(documents, folder):
+def folder_server(documents, folder, history=None):
     state = ImageFolder(documents, folder)
     assets = {
         "/": ("folder.html", "text/html"),
@@ -257,7 +258,16 @@ def folder_server(documents, folder):
         "/folder.css": ("folder.css", "text/css"),
         "/folder.js": ("folder.js", "text/javascript"),
     }
-    return local_page(state, assets, state.request)
+    history = history or History()
+
+    def execute(route, data):
+        event = {"/scan": "scan", "/plan": "plan", "/cancel": "discard", "/commit": "commit"}.get(route)
+        if route == "/commit" and state.pending and isinstance(data, dict):
+            event = state.pending[1] if data.get("approve") is True else "discard"
+        with history.track(event):
+            return state.request(route, data)
+
+    return local_page(state, assets, execute)
 
 
 if __name__ == "__main__":
@@ -266,7 +276,7 @@ if __name__ == "__main__":
     parser.add_argument("--image-folder", type=Path, required=True, help="整理する画像フォルダー（直下のみ）")
     args = parser.parse_args()
     try:
-        with folder_server(args.documents, args.image_folder) as url:
+        with folder_server(args.documents, args.image_folder, History(STATE)) as url:
             print("Word と画像フォルダーの照合（アドレスは共有しないでください）", url, flush=True)
             Event().wait()
     except (OSError, ValueError) as error:

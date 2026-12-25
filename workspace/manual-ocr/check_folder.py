@@ -5,6 +5,7 @@ import os
 
 from playwright.sync_api import sync_playwright, expect
 
+from operations import History
 from image_folder import BACKUP, folder_server
 from test_image_folder import document, picture
 
@@ -22,7 +23,8 @@ def check(browser, width):
         document(doc, keep.read_bytes())
         original = doc.read_bytes()
         moved = folder / BACKUP / candidate.name
-        with folder_server([doc], folder) as url:
+        history = History(root)
+        with folder_server([doc], folder, history=history) as url:
             page = browser.new_page(viewport={"width": width, "height": 850})
             page.set_default_timeout(7000)
             page.goto(url)
@@ -57,6 +59,9 @@ def check(browser, width):
             assert keep.read_bytes() == picture("navy")
             assert doc.read_bytes() == original
             assert folder.is_dir() and moved.parent.is_dir()
+            rows = history.read()["rows"]
+            assert {"画像の退避", "画像の復元", "バックアップ画像の完全削除"} <= {row[1] for row in rows}
+            assert candidate.name not in str(rows)
             page.close()
             print(width, "一致画像の保護、取消、退避、復元、完全削除の確認 OK")
 
