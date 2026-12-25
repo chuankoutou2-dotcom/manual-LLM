@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from operations import History, OperationMiddleware
 from web_search import Approvals, add_routes
+from folder_access import add_folder_routes
 
 COOKIE = "manual_device"
 LIFETIME = 30 * 86400
@@ -89,6 +90,8 @@ def install(app, port, group_name, history):
 
     web = Approvals(os.environ.get("MANUAL_WEB_ENDPOINT"), history)
     add_routes(router, web, get_human_user)
+    root = os.environ.get("MANUAL_DOCUMENTS_ROOT")
+    add_folder_routes(router, get_human_user, history, root, os.environ.get("MANUAL_WORD_AI") == "1")
 
     async def membership(user):
         if user.role != "user" or user.archived_at:
@@ -127,7 +130,7 @@ def install(app, port, group_name, history):
             return {"kind": "guest", "run": run, "device": bool(row)}
         group_id = await membership(user)
         return {"kind": kind(user.role, group_id), "id": user.id, "name": user.name,
-                "web": web.url, "enabled": bool(group_id and await allowed()),
+                "folders": bool(root), "web": web.url, "enabled": bool(group_id and await allowed()),
                 "registered": bool(row and row.user_id == user.id and row.data["group_id"] == group_id),
                 "device": bool(row), "run": run}
 
@@ -212,9 +215,19 @@ def install(app, port, group_name, history):
 
     @ui.get("/manual/{asset}")
     async def resource(asset: str):
-        if asset not in ("account.js", "account.css", "web.js"):
+        if asset not in ("account.js", "account.css", "web.js", "files.js"):
             raise HTTPException(404)
         return FileResponse(ASSETS / asset, headers={"Cache-Control": "no-store"})
+
+    @ui.get("/manual/editor/{asset}")
+    async def editor_asset(asset: str):
+        if asset not in ("index.html", "folder.html", "review.css", "folder.css", "review.js", "folder.js"):
+            raise HTTPException(404)
+        return FileResponse(ASSETS.parent/"review"/asset, headers={
+            "Cache-Control": "no-store",
+            "Content-Security-Policy": "default-src 'self'; img-src data:; frame-ancestors 'self'; "
+                                       "base-uri 'none'; object-src 'none'; form-action 'none'",
+            "Referrer-Policy": "no-referrer"})
 
     spa = app.router.routes[-1]
     if spa.name != "spa-static-files":

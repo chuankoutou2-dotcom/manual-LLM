@@ -198,6 +198,7 @@ class Proposal:
 class Review:
     def __init__(self, path):
         self.path = Path(path).absolute()
+        self.destination = self.path.parent
         if self.path.suffix.lower() != ".docx" or self.path.name.startswith("~$"):
             raise ValueError("編集対象の .docx ファイルを指定してください。")
         self.raw = _read(self.path)
@@ -272,8 +273,8 @@ class Review:
     def _targets(self):
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
         name = f"{self.path.stem}_{stamp}"
-        backup = self.path.parent / "backups" / f"{name}_原本.docx"
-        output = self.path.parent / "outputs" / f"{name}_編集済み.docx"
+        backup = self.destination / "backups" / f"{name}_原本.docx"
+        output = self.destination / "outputs" / f"{name}_編集済み.docx"
         for target in (backup, output):
             _local(target)
         return backup, output

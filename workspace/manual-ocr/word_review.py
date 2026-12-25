@@ -1,14 +1,13 @@
 """1つの Word 文書の修正案を同じ PC のブラウザで確認し、承認後に別名保存する。"""
-import argparse
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import secrets
 import sys
-from threading import Event, Lock, Thread
+from threading import Lock, Thread
 
-from operations import History, STATE
+from operations import History
 import local_models
 import reader
 import word_images as pictures
@@ -147,6 +146,12 @@ def review_server(path, ollama=False, history=None):
         yield None
         return
     history = history or History()
+    review, execute = word_handler(path, ollama, history)
+    with local_page(review, ASSETS, execute) as url:
+        yield url
+
+
+def word_handler(path, ollama, history):
     with history.track("document"):
         review = Review(path)
 
@@ -162,8 +167,7 @@ def review_server(path, ollama=False, history=None):
         with history.track(event):
             return dispatch(review, ollama, route, data)
 
-    with local_page(review, ASSETS, execute) as url:
-        yield url
+    return review, execute
 
 
 @contextmanager
@@ -189,21 +193,5 @@ def local_page(state, assets, action):
                 state.pending = None
 
 
-def show_link(url):
-    if url:
-        print("Word の修正と承認（このアドレスは共有しないでください）", url, flush=True)
-
-
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("document", type=Path)
-    parser.add_argument("--ollama", action="store_true", help="同じ PC の Qwen3 14B で修正案を作る")
-    args = parser.parse_args()
-    try:
-        with review_server(args.document, args.ollama, History(STATE)) as url:
-            show_link(url)
-            Event().wait()
-    except (ValueError, OSError) as error:
-        sys.exit(str(error))
-    except KeyboardInterrupt:
-        pass
+    sys.exit("個人フォルダー保護のため、start_ui.py --documents で起動して「自分の資料」を開いてください。")

@@ -2,7 +2,8 @@
 
 const $ = id => document.getElementById(id);
 const key = location.hash.slice(1);
-history.replaceState(null, "", "/");
+const scoped = location.pathname.startsWith("/manual/editor/");
+history.replaceState(null, "", location.pathname);
 const drafts = new Map();
 let items, selected, plan;
 
@@ -13,16 +14,20 @@ function element(tag, text, className) {
   return el;
 }
 
-async function post(path, data = {}) {
-  const response = await fetch(path, {
-    method: "POST",
-    credentials: "omit",
-    redirect: "error",
-    headers: {"Content-Type": "application/json", "Authorization": "Bearer " + key},
-    body: JSON.stringify(data)
+async function post(route, data = {}) {
+  const headers = {"Content-Type": "application/json"};
+  if (scoped) {
+    headers["X-Manual-Browser"] = "1";
+    headers["X-Manual-Editor"] = key;
+  } else {
+    headers.Authorization = "Bearer " + key;
+  }
+  const response = await fetch((scoped ? "/manual/files" : "") + route, {
+    method: "POST", credentials: scoped ? "same-origin" : "omit", redirect: "error",
+    headers, body: JSON.stringify(data)
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  if (!response.ok) throw new Error(result.error || result.detail || "本人の資料を開き直してください。");
   return result;
 }
 
@@ -481,7 +486,9 @@ function readPicture(file) {
 }
 
 async function assignPictures(input, selection) {
-  const files = Array.from(input.files);
+  const files = scoped
+    ? Array.from(input.selectedOptions, option => ({name: option.value})).filter(file => file.name)
+    : Array.from(input.files);
   input.value = "";
   if (!files.length) return;
   if (!selection.length || (files.length !== 1 && files.length !== selection.length)) {
@@ -498,7 +505,7 @@ async function assignPictures(input, selection) {
   for (const [index, image] of selection.entries()) {
     $("status").textContent = "表示枠を確認中　" + (index + 1) + " / " + selection.length;
     const file = files.length === 1 ? files[0] : files[index];
-    const data = shared ?? await readPicture(file);
+    const data = shared ?? (scoped ? file.name : await readPicture(file));
     if (files.length === 1) shared = data;
     next.set(image.number, data);
     const inputSize = Array.from(new Set(next.values())).reduce((sum, value) => sum + value.length, 0);
@@ -522,6 +529,27 @@ $("batchFiles").onchange = () => run("一括変更を確認しています…", 
 
 run("", async () => {
   const data = await post("/document");
+  if (scoped) {
+    for (const id of ["upload", "batchFiles"]) {
+      const upload = $(id);
+      const choice = document.createElement("select");
+      const batch = id === "batchFiles";
+      choice.id = id;
+      choice.multiple = batch;
+      if (!batch || !data.choices.length) {
+        choice.add(new Option(data.choices.length ? "画像を選択" : "「画像」フォルダーに画像がありません", ""));
+      }
+      for (const name of data.choices) choice.add(new Option(name, name));
+      if (batch) {
+        const apply = element("button", "選んだ画像を反映");
+        apply.onclick = upload.onchange;
+        upload.after(apply);
+      } else {
+        choice.onchange = upload.onchange;
+      }
+      upload.replaceWith(choice);
+    }
+  }
   items = data.paragraphs;
   $("name").textContent = data.name;
   $("total").textContent = items.length + "件";

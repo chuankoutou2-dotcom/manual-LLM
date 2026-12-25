@@ -14,16 +14,17 @@ let current;
 let busy = false;
 let timer;
 
-async function post(path, data) {
+async function post(path, data, editor) {
   const headers = {"X-Manual-Browser": "1"};
+  if (editor) headers["X-Manual-Editor"] = editor;
   if (data) headers["Content-Type"] = "application/json";
   const response = await fetch(path, {
     method: "POST", headers, body: data ? JSON.stringify(data) : undefined,
-    cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(12000)
+    cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(path.startsWith("/manual/files/") ? 600000 : 12000)
   });
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(error.detail || "操作に失敗しました。再読込してください。");
+    throw new Error(error.error || error.detail || "操作に失敗しました。再読込してください。");
   }
   return response.json();
 }
@@ -36,8 +37,10 @@ function display(state) {
   element("name").textContent = state.name || "";
   element("enable").hidden = !state.enabled || state.device;
   element("disable").hidden = !state.device;
-  element("web-search").hidden = !["temporary", "saved", "admin"].includes(state.kind);
-  if (element("web-search").hidden) element("web").close();
+  element("files").hidden = element("web-search").hidden = !["temporary", "saved", "admin"].includes(state.kind);
+  if (element("web-search").hidden) {
+    for (const id of ["library", "workspace", "web"]) element(id).close();
+  }
   element("history").hidden = state.kind !== "admin";
   if (state.kind !== "admin" && journal.open) journal.close();
   element("switch").hidden = !state.id;
@@ -52,6 +55,8 @@ async function update(first = false) {
     if (first) await post("/manual/open");
     const next = await post("/manual/status");
     if (current && (current.run !== next.run || (current.id && current.id !== next.id))) {
+      element("library").close();
+      element("workspace").close();
       journal.close();
       element("web").close();
       location.replace("/");

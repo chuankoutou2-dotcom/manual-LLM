@@ -1,7 +1,7 @@
 ---
 status: in_progress
 owner: codex
-updated: 2026-12-25 17:42 UTC
+updated: 2026-12-25 17:46 UTC
 branch: codex/account-folders
 started: 2026-12-25 17:40 UTC
 base: a24381e6a672b6646da32019cf7273f90b4d8924
@@ -48,6 +48,18 @@ base: a24381e6a672b6646da32019cf7273f90b4d8924
 - 最後に確認したコミットID・リモート反映状況: 229d7a75b8205ac160d6f97a7bfc7a9470c5b5b6 一致。今回分は送信後に照合。
 - 中断理由・再開条件・担当交代の承認根拠: 交代・中断なし。
 
+### 2026-12-25 17:46 UTC [codex] 未完成：ログイン本人の資料一覧・検索・編集・画像整理と承認画面を実装
+
+- 完了・作業中・未着手: 本人の認証に連携。旧単独起動と任意パス指定を停止。説明と最終検証が未完成。
+- 機能別の実装済み／未実装、完成／未完成: 未完成。残件は下記。
+- 変更ファイルと理由・未保存範囲: account/account.css account/account.html account/account.js account/files.js browser_login.py image_folder.py review/folder.html review/folder.js review/index.html review/review.js start_ui.py word_document.py word_review.py check_personal_files.py folder_access.py test_account_folders.py。当枝で除外した差分なし。
+- 試験名・実行場所・コマンド・対象版: クラウドの a86fd02 からの変更を含む。node --check、python -m unittest test_account_folders、Chromium と Open WebUI 0.14.3 で check_personal_files.py
+- 検証済みの結果と未検証項目: 当初画像選択の読込完了前に試験が進んだため完了待ちを修正。境界5件と本人の検索・変更・別名保存・画像整理・切替後の拒否が成功。別アカウントに影響なし。Windows と実資料は未検証。
+- 発見した不具合・修正・未解決事項: 当初画像選択の読込完了前に試験が進んだため完了待ちを修正。境界5件と本人の検索・変更・別名保存・画像整理・切替後の拒否が成功。別アカウントに影響なし
+- 次の具体的操作・再開時の注意: 回帰試験と利用手順の更新。
+- 最後に確認したコミットID・リモート反映状況: a86fd025e90f1d7fc14893e6a5b8806d67221871 一致。今回分は送信後に照合。
+- 中断理由・再開条件・担当交代の承認根拠: 交代・中断なし。
+
 ## 連絡
 
 - 実ユーザーの資料は移動しない。Windows の直接アクセス権は別管理。
@@ -55,5 +67,5 @@ base: a24381e6a672b6646da32019cf7273f90b4d8924
 ## 引き継ぎ
 
 - 残っていること: 実装の検証と説明。
-- 次にすること: 一般利用者が専用画面で直接資料検索できる機能と本人認証付き編集を追加。
+- 次にすること: 回帰試験と利用手順の更新。
 - 注意点: 指示までWindows導入禁止。mainへの統合は別途判断。

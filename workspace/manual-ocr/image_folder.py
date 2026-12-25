@@ -1,5 +1,4 @@
 """指定した Word と画像フォルダーを照合する。通常の画像は退避だけを許可する。"""
-import argparse
 from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
@@ -8,12 +7,11 @@ from pathlib import Path
 import secrets
 import stat
 import sys
-from threading import Event
 from zipfile import ZipFile
 
 from PIL import Image
 
-from operations import History, STATE
+from operations import History
 from word_document import _document, _local, _read, _xml
 from word_images import _part_key, _target, encoded, pixels, png
 from word_review import local_page
@@ -251,14 +249,18 @@ class ImageFolder:
 
 
 def folder_server(documents, folder, history=None):
-    state = ImageFolder(documents, folder)
+    state, execute = folder_handler(documents, folder, history or History())
     assets = {
         "/": ("folder.html", "text/html"),
         "/review.css": ("review.css", "text/css"),
         "/folder.css": ("folder.css", "text/css"),
         "/folder.js": ("folder.js", "text/javascript"),
     }
-    history = history or History()
+    return local_page(state, assets, execute)
+
+
+def folder_handler(documents, folder, history):
+    state = ImageFolder(documents, folder)
 
     def execute(route, data):
         event = {"/scan": "scan", "/plan": "plan", "/cancel": "discard", "/commit": "commit"}.get(route)
@@ -267,19 +269,8 @@ def folder_server(documents, folder, history=None):
         with history.track(event):
             return state.request(route, data)
 
-    return local_page(state, assets, execute)
+    return state, execute
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("documents", type=Path, nargs="+", help="照合する .docx を1件以上指定")
-    parser.add_argument("--image-folder", type=Path, required=True, help="整理する画像フォルダー（直下のみ）")
-    args = parser.parse_args()
-    try:
-        with folder_server(args.documents, args.image_folder, History(STATE)) as url:
-            print("Word と画像フォルダーの照合（アドレスは共有しないでください）", url, flush=True)
-            Event().wait()
-    except (OSError, ValueError) as error:
-        sys.exit(str(error))
-    except KeyboardInterrupt:
-        pass
+    sys.exit("個人フォルダー保護のため、start_ui.py --documents で起動して「自分の資料」を開いてください。")

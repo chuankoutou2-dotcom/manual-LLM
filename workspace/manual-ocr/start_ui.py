@@ -185,7 +185,7 @@ def ui_command(state, url, key, port, ollama=False, search=None, folders=None):
         sys.exit("Open WebUI の仮想環境の Python で起動してください。")
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
     # 外部サーバー・ストレージなど、他の用途で設定した接続先を引き継がない。
-    keys = {"PATH", "HOME", "TEMP", "TMP", "TMPDIR", "LANG", "SYSTEMROOT",
+    keys = {"TESSDATA_PREFIX", "TESSERACT_EXE", "PATH", "HOME", "TEMP", "TMP", "TMPDIR", "LANG", "SYSTEMROOT",
             "USERPROFILE", "APPDATA", "LOCALAPPDATA", "WINDIR", "COMSPEC",
             "PATHEXT", "PROGRAMDATA", "PROGRAMFILES", "NUMBER_OF_PROCESSORS"}
     env = {k: v for k, v in os.environ.items() if k.upper() in keys}
@@ -224,6 +224,7 @@ def ui_command(state, url, key, port, ollama=False, search=None, folders=None):
         enable_search(env, *search)
     if folders is not None:
         env["MANUAL_DOCUMENTS_ROOT"] = str(folders.root)
+        env["MANUAL_WORD_AI"] = "1" if ollama else "0"
     runner = Path(__file__).resolve().with_name("chat_retention.py")
     return [sys.executable, str(runner), str(port)], env
 

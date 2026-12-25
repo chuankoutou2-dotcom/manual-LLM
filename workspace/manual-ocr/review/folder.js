@@ -2,7 +2,8 @@
 
 const $ = id => document.getElementById(id);
 const key = location.hash.slice(1);
-history.replaceState(null, "", "/");
+const scoped = location.pathname.startsWith("/manual/editor/");
+history.replaceState(null, "", location.pathname);
 const labels = {candidate: "未使用候補", used: "一致あり", unknown: "要確認"};
 const actions = {move: "画像バックアップへ移動", restore: "画像フォルダーへ復元", delete: "完全削除"};
 const selected = new Set();
@@ -16,13 +17,19 @@ function node(tag, text, cls) {
 }
 
 async function post(route, data = {}) {
-  const response = await fetch(route, {
-    method: "POST", credentials: "omit", redirect: "error",
-    headers: {"Content-Type": "application/json", "Authorization": "Bearer " + key},
-    body: JSON.stringify(data)
+  const headers = {"Content-Type": "application/json"};
+  if (scoped) {
+    headers["X-Manual-Browser"] = "1";
+    headers["X-Manual-Editor"] = key;
+  } else {
+    headers.Authorization = "Bearer " + key;
+  }
+  const response = await fetch((scoped ? "/manual/files" : "") + route, {
+    method: "POST", credentials: scoped ? "same-origin" : "omit", redirect: "error",
+    headers, body: JSON.stringify(data)
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  if (!response.ok) throw new Error(result.error || result.detail || "本人の資料を開き直してください。");
   return result;
 }
 
