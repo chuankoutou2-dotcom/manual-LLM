@@ -209,7 +209,24 @@ def ui_command(state, url, key, port, ollama=False, search=None):
         env.update(local_models.settings())
     if search:
         enable_search(env, *search)
-    return [exe, "serve", "--host", "127.0.0.1", "--port", str(port)], env
+    runner = Path(__file__).resolve().with_name("chat_retention.py")
+    return [sys.executable, str(runner), str(port)], env
+
+
+def run_ui(command, env, state):
+    process = subprocess.Popen(command, env=env, cwd=state)
+    try:
+        return process.wait()
+    except KeyboardInterrupt:
+        # 端末の Ctrl+C は親子の両方に届く。子が履歴整理を完了するまで待つ。
+        print("Open WebUI の停止と履歴の整理を待っています。", flush=True)
+        try:
+            return process.wait(timeout=60)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt):
+            print("終了処理を中断しました。次回起動前に再確認します。", flush=True)
+            process.kill()
+            process.wait()
+            return 1
 
 
 if __name__ == "__main__":
@@ -235,7 +252,7 @@ if __name__ == "__main__":
             command, env = ui_command(state, url, key, 8080, args.ollama, search)
             with review_server(args.word, args.ollama) as link:
                 show_link(link)
-                sys.exit(subprocess.call(command, env=env, cwd=state))
+                sys.exit(run_ui(command, env, state))
     except (ValueError, OSError) as error:
         sys.exit(str(error))
     except KeyboardInterrupt:
