@@ -6,6 +6,7 @@
   <title>マニュアル検索 | Open WebUI</title>
   <link rel="stylesheet" href="/manual/account.css">
   <script defer src="/manual/account.js"></script>
+  <script defer src="/manual/web.js"></script>
 </head>
 <body>
   <header>
@@ -15,6 +16,7 @@
       <span id="policy"></span>
     </div>
     <nav aria-label="アカウント操作">
+      <button hidden id="web-search">Web 検索</button>
       <button hidden id="history">操作履歴</button>
       <button hidden id="enable">自動ログインを設定</button>
       <button hidden id="disable">自動ログインを解除</button>
@@ -49,6 +51,30 @@
       <button id="prev">前へ</button>
       <button id="next">次へ</button>
     </footer>
+  </dialog>
+  <dialog id="web" aria-labelledby="web-heading">
+    <div class="title">
+      <h1 id="web-heading">Web 検索</h1>
+      <button id="web-close">閉じる</button>
+    </div>
+    <p id="web-status" role="status"></p>
+    <section id="web-edit" hidden>
+      <label for="query">検索語</label>
+      <input id="query" maxlength="300" autocomplete="off" spellcheck="false" placeholder="公開情報だけを入力してください">
+      <button id="prepare">送信内容を確認</button>
+    </section>
+    <section id="web-confirm" hidden>
+      <dl>
+        <dt>送信先</dt><dd id="destination"></dd>
+        <dt>送信する検索語</dt><dd id="exact" dir="auto"></dd>
+      </dl>
+      <p>会社名や機密情報、個人情報が含まれていないことを確認してください。</p>
+      <div class="filters">
+        <button id="reject">送信しない</button>
+        <button id="approve-web">今回だけ送信する</button>
+      </div>
+    </section>
+    <ol id="results"></ol>
   </dialog>
   <iframe id="webui" title="Open WebUI"></iframe>
   <noscript>ご利用には JavaScript が必要です。</noscript>

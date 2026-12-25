@@ -50,3 +50,19 @@ footer span { margin-right: auto; }
   td:first-child { width: 7em; }
   footer span { width: 100%; }
 }
+
+#web { width: min(600px, 95vw); max-height: 88dvh; color: #18363b; border: 0;
+  border-radius: 16px; padding: 22px; overflow-wrap: anywhere; }
+#web::backdrop { background: #071f2a88; }
+#web button { border-color: #86abae; }
+#web button:hover, #web button:focus-visible, #prepare, #approve-web { background: #145d59; color: white; }
+#query { display: block; width: 100%; margin: 6px 0 12px; font: inherit; border: 1px solid #7aa9ac;
+  border-radius: 7px; padding: 10px; }
+#web dl { background: #edf5f5; padding: 12px 16px; border-radius: 10px; }
+#web dt, #results small { color: #366363; font-size: 13px; }
+#web dd { margin: 4px 0 0; font-weight: 600; white-space: pre-wrap; }
+#web dd + dt { margin-top: 12px; }
+#results { margin: 0; padding: 0 0 0 20px; }
+#results li { border-top: 1px solid #dae4e5; margin-top: 16px; padding-top: 12px; }
+#results small { display: block; }
+#results p { margin: 6px 0; }

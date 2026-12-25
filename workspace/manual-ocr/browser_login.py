@@ -212,7 +212,7 @@ def install(app, port, group_name, history):
 
     @ui.get("/manual/{asset}")
     async def resource(asset: str):
-        if asset not in ("account.js", "account.css"):
+        if asset not in ("account.js", "account.css", "web.js"):
             raise HTTPException(404)
         return FileResponse(ASSETS / asset, headers={"Cache-Control": "no-store"})
 

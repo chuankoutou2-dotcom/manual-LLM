@@ -14,9 +14,11 @@ let current;
 let busy = false;
 let timer;
 
-async function post(path) {
+async function post(path, data) {
+  const headers = {"X-Manual-Browser": "1"};
+  if (data) headers["Content-Type"] = "application/json";
   const response = await fetch(path, {
-    method: "POST", headers: {"X-Manual-Browser": "1"},
+    method: "POST", headers, body: data ? JSON.stringify(data) : undefined,
     cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(12000)
   });
   if (!response.ok) {
@@ -34,6 +36,8 @@ function display(state) {
   element("name").textContent = state.name || "";
   element("enable").hidden = !state.enabled || state.device;
   element("disable").hidden = !state.device;
+  element("web-search").hidden = !["temporary", "saved", "admin"].includes(state.kind);
+  if (element("web-search").hidden) element("web").close();
   element("history").hidden = state.kind !== "admin";
   if (state.kind !== "admin" && journal.open) journal.close();
   element("switch").hidden = !state.id;
@@ -49,6 +53,7 @@ async function update(first = false) {
     const next = await post("/manual/status");
     if (current && (current.run !== next.run || (current.id && current.id !== next.id))) {
       journal.close();
+      element("web").close();
       location.replace("/");
       return;
     }
