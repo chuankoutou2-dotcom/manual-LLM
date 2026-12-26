@@ -4,6 +4,7 @@ services:
     pull_policy: never
     network_mode: none
     init: true
+    logging: {driver: local, options: {max-size: "2m", max-file: "2"}}
     stop_grace_period: 90s
     user: "${APP_USER:?}"
     read_only: true

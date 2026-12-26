@@ -12,6 +12,7 @@ import time
 import requests
 from playwright.sync_api import expect, sync_playwright
 
+from check_pages import manual
 from check_login import profile, signin, visit
 from check_retention import GROUP, account, chat, inspect, login, request
 from test_library import sample
@@ -46,6 +47,17 @@ assert socket.socket().connect_ex(('192.0.2.1', 80)) == errno.ENETUNREACH
 from reader import check_languages
 check_languages()
 """], check=True, env=env)
+        test_file = root/"pages.docx"
+        manual(test_file)
+        subprocess.run(["docker", "exec", "-i", info["Id"], "python", "-c", """
+import sys
+from word_pages import sections, tune
+data = sys.stdin.buffer.read()
+headings = sections(data)
+_, result = tune(data, list(headings.values())[1], {s.start for s in headings.values()}, 1)
+assert result["before"]["count"] == 2 and result["after"]["count"] == 1, result
+print("LibreOffice で2ページから1ページへ調整 OK")
+"""], input=test_file.read_bytes(), check=True, env=env)
         yield f"http://127.0.0.1:{port}/api/v1"
     finally:
         process.terminate()

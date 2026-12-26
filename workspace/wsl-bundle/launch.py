@@ -32,11 +32,16 @@ def directory(path):
     return str(path)
 
 
-def configuration(args):
+def check_engine():
+    if os.getuid() == 0 or any(os.getenv(k) for k in ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")):
+        sys.exit("sudo や Docker 接続先の環境変数なしで実行してください。")
     if not docker("context", "inspect", "--format", "{{.Endpoints.docker.Host}}").strip().startswith("unix:///"):
         sys.exit("WSL のローカル Docker Engine で実行してください。")
-    security = docker("info", "--format", "{{json .SecurityOptions}}")
-    uid = "0:0" if "name=rootless" in security else f"{os.getuid()}:{os.getgid()}"
+
+
+def configuration(args):
+    check_engine()
+    uid = f"{os.getuid()}:{os.getgid()}"
     env = {k: v for k, v in os.environ.items() if k in ("HOME", "PATH", "LANG", "XDG_RUNTIME_DIR")}
     env.update(APP_USER=uid, DOCUMENTS=directory(args.documents), UI_PORT=str(args.port),
                PRIVATE_DIR=str(STATE / "private"), RUN_DIR=str(STATE / "run"))
@@ -126,8 +131,6 @@ def main():
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535 or (args.models and args.port == 11434):
         parser.error("画面のポート番号を確認してください。")
-    if os.getuid() == 0 or os.getenv("DOCKER_HOST") or os.getenv("DOCKER_CONTEXT"):
-        sys.exit("sudo や Docker 接続先の環境変数なしで実行してください。")
     if STATE.resolve() != STATE or STATE.is_relative_to("/mnt"):
         sys.exit("WSL 内の通常のホームフォルダーを使ってください。")
     compose = configuration(args)

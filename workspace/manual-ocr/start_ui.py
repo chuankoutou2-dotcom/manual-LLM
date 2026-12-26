@@ -221,6 +221,8 @@ def ui_command(state, url, key, port, ollama=False, search=None, folders=None, *
     )
     if embedded:
         env["MANUAL_EMBEDDED_LIBRARY"] = "1"
+        env.update(STATIC_DIR="/tmp/webui-static", TZ="Asia/Tokyo", PYTHONDONTWRITEBYTECODE="1",
+                   GLOBAL_LOG_LEVEL="WARNING")
     elif os.environ.get("MANUAL_DOCKER_LIBRARY") == "1":
         env["MANUAL_DOCKER_LIBRARY"] = "1"
     if ollama:

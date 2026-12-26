@@ -9,8 +9,6 @@ RUN --mount=type=secret,id=build_ca \
     if [ -f /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca PIP_CERT=/run/secrets/build_ca; fi && \
     pip install --no-cache-dir uv==0.13.9 && \
     uv pip install --system --no-cache --torch-backend cpu -r requirements.txt
-COPY app/ ./
-COPY relay.py entry.py ./
-RUN chmod -R a+rX /app
+COPY --chmod=0755 app/ relay.py entry.py ./
 USER 1000:1000
 ENTRYPOINT ["python", "/app/entry.py"]
