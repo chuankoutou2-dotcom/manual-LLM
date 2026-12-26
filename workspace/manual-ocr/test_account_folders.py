@@ -77,3 +77,50 @@ class AccountFolderTests(unittest.TestCase):
         (self.home/"例.docx").rename(self.home/"変更.docx")
         self.assertEqual(self.work.folders.lookup(self.a).passages[0].filename, "変更.docx")
         self.assertEqual(self.work.folders.lookup(self.b).passages[0].filename, "別資料.docx")
+
+
+class DocumentRootTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.config = root / "app" / "private" / "documents.txt"
+        self.config.parent.mkdir(parents=True)
+        self.docs = root / "閲覧 資料"
+        self.docs.mkdir()
+
+    def load(self, override=None):
+        from account_folders import configured_folders
+        return configured_folders(override, self.config)
+
+    def test_separate_root_and_restart(self):
+        self.assertIsNone(self.load())
+        self.config.write_text(f"{self.docs}\r\n", encoding="utf-8-sig")
+        a, b = str(uuid4()), str(uuid4())
+        home = self.load().home(a)
+        self.assertEqual(home, self.docs / a)
+        self.assertTrue((home / "画像").is_dir())
+        doc = Document()
+        doc.add_paragraph("E102")
+        doc.save(home / "確認用.docx")
+        restarted = self.load()
+        self.assertEqual(restarted.lookup(a).files, 1)
+        with self.assertRaisesRegex(ValueError, "検索できる資料がありません"):
+            restarted.lookup(b)
+        self.assertEqual(list(self.config.parent.iterdir()), [self.config])
+
+    def test_override_is_temporary(self):
+        self.config.write_text(str(self.docs), encoding="utf-8")
+        other = self.docs.parent / "別の場所"
+        other.mkdir()
+        self.assertEqual(self.load(other).root, other)
+        self.assertEqual(self.load().root, self.docs)
+
+    def test_bad_settings_do_not_fall_back(self):
+        for value in ("", "relative", f"{self.docs}\n{self.docs}", self.docs.anchor,
+                      str(self.docs / "missing"), str(self.docs / ".."), str(self.config)):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.config.write_text(value, encoding="utf-8")
+                self.load()
+        self.config.write_bytes(b"\xff\xfe")
+        with self.assertRaises(ValueError):
+            self.load()
+        self.assertFalse((self.docs / "missing").exists())

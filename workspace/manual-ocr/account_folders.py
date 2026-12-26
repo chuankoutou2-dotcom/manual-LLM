@@ -19,6 +19,26 @@ def files(folder, extensions):
     return {p.name: p for p in sorted(folder.iterdir()) if p.suffix.lower() in extensions and normal(p)}
 
 
+def configured_folders(override, config):
+    """起動時の指定を優先し、未指定なら PC の設定を読み取る。"""
+    if override is not None:
+        return AccountFolders(override)
+    _local(config)
+    try:
+        info = config.stat()
+    except FileNotFoundError:
+        return None
+    if not config.is_file() or info.st_nlink != 1 or info.st_size > 16384:
+        raise ValueError("private/documents.txt は通常のテキストファイルにしてください。")
+    try:
+        value = config.read_text(encoding="utf-8-sig").strip()
+    except UnicodeDecodeError as error:
+        raise ValueError("private/documents.txt を UTF-8 で保存してください。") from error
+    if len(value.splitlines()) != 1 or "\x00" in value or not Path(value).is_absolute():
+        raise ValueError("private/documents.txt に資料の親フォルダーの絶対パスを1行で指定してください。")
+    return AccountFolders(value)
+
+
 class AccountFolders:
     def __init__(self, root):
         self.root = Path(root).absolute()

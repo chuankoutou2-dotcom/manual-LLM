@@ -16,7 +16,7 @@ from operations import History, STATE
 from web_search import load_endpoint
 import local_models
 import manual_search
-from account_folders import AccountFolders, USER_HEADER
+from account_folders import AccountFolders, USER_HEADER, configured_folders
 from reader import EXTENSIONS, byte_limit, check_languages, extract
 
 
@@ -249,7 +249,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ollama", action="store_true", help="同じ PC の Ollama を使う")
     parser.add_argument("--web-search", action="store_true", help="会社の許可済み接続先で都度承認の Web 検索を使う")
-    parser.add_argument("--documents", type=Path, help="各アカウント専用フォルダーを作成する親フォルダー")
+    parser.add_argument("--documents", type=Path, help="資料の親フォルダー（今回のみ private/documents.txt より優先）")
     args = parser.parse_args()
     try:
         check_languages()
@@ -259,7 +259,7 @@ if __name__ == "__main__":
         state = STATE
         history = History(state)
         web_url = load_endpoint(state.parent / "web-search.json") if args.web_search else ""
-        index = AccountFolders(args.documents) if args.documents else None
+        index = configured_folders(args.documents, state.parent / "documents.txt")
         with local_reader(history) as (url, key), local_search(index, args.ollama, history) as search:
             command, env = ui_command(state, url, key, 8080, args.ollama, search, index)
             if web_url:
