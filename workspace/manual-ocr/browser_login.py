@@ -91,17 +91,29 @@ def install(app, port, group_name, history):
     web = Approvals(os.environ.get("MANUAL_WEB_ENDPOINT"), history)
     add_routes(router, web, get_human_user)
     root = os.environ.get("MANUAL_DOCUMENTS_ROOT")
-    add_folder_routes(router, get_human_user, history, root, os.environ.get("MANUAL_WORD_AI") == "1")
+    work = add_folder_routes(router, get_human_user, history, root, os.environ.get("MANUAL_WORD_AI") == "1")
 
-    async def membership(user):
+    docker_library = bool(work and os.environ.get("MANUAL_DOCKER_LIBRARY") == "1")
+
+    async def membership(user, *, strict=False):
         if user.role != "user" or user.archived_at:
             return None
         async with get_async_db() as db:
             groups = (await db.scalars(select(Group.id).where(Group.name == group_name))).all()
+            if strict and len(groups) > 1:
+                raise HTTPException(403, "自動削除グループの重複を解消してください。")
             if len(groups) != 1:
                 return None
             return await db.scalar(select(GroupMember.group_id).where(
                 GroupMember.group_id == groups[0], GroupMember.user_id == user.id))
+
+    if docker_library:
+        from library.routes import install as install_library
+
+        async def classify(user):
+            return kind(user.role, await membership(user, strict=True))
+
+        install_library(router, get_human_user, classify, work)
 
     async def registered(request):
         sid, digest = device_secret(request.cookies.get(COOKIE))
@@ -130,7 +142,7 @@ def install(app, port, group_name, history):
             return {"kind": "guest", "run": run, "device": bool(row)}
         group_id = await membership(user)
         return {"kind": kind(user.role, group_id), "id": user.id, "name": user.name,
-                "folders": bool(root), "web": web.url, "enabled": bool(group_id and await allowed()),
+                "library": docker_library, "folders": bool(root), "web": web.url, "enabled": bool(group_id and await allowed()),
                 "registered": bool(row and row.user_id == user.id and row.data["group_id"] == group_id),
                 "device": bool(row), "run": run}
 

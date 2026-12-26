@@ -48,7 +48,7 @@ def passages(path):
 
 
 class Index:
-    def __init__(self, folder):
+    def __init__(self, folder, cache=None):
         if (folder.drive.startswith("\\\\") or folder.is_symlink()
                 or folder.is_junction() or not folder.is_dir()):
             raise ValueError("資料用の通常のフォルダーを指定してください。")
@@ -61,7 +61,14 @@ class Index:
                     or path.is_symlink() or path.is_junction() or not path.is_file() or path.stat().st_nlink != 1):
                 continue
             try:
-                parts = list(passages(path))
+                st = path.stat()
+                stamp = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+                if cache is not None and path.name in cache and cache[path.name][0] == stamp:
+                    parts = cache[path.name][1]
+                else:
+                    parts = list(passages(path))
+                    if cache is not None:
+                        cache[path.name] = (stamp, parts)
             except Exception as error:
                 # 破損したファイルから途中まで読めた断片も採用しない。
                 self.skipped.append((path.name, type(error).__name__))

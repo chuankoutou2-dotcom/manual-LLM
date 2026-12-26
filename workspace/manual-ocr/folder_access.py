@@ -128,3 +128,4 @@ def add_folder_routes(router, authenticate, history, root, ai):
             return JSONResponse({"error": str(exc)}, 422)
         except (OSError, RuntimeError):
             return JSONResponse({"error": "自分の資料と保存先の権限を確認してください。"}, 409)
+    return work

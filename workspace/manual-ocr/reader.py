@@ -19,6 +19,9 @@ LANGUAGES = {"jpn", "eng"}
 
 
 def tesseract(*args, data=None):
+    if os.environ.get("MANUAL_DOCKER_LIBRARY") == "1":
+        from library.bridge import OCR, run
+        return run("exec", "-i", OCR, "tesseract", *args, data=data, timeout=60).decode("utf-8").strip()
     env = {**os.environ, "OMP_THREAD_LIMIT": "2"}
     local_data = Path(__file__).resolve().parent / "tessdata"
     if local_data.is_dir():

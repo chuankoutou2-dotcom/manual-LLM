@@ -11,6 +11,8 @@ STATE = Path(__file__).resolve().parent / "private" / "ui"
 FILENAME = "操作履歴.sqlite3"
 PAGE_SIZE = 50
 OPERATIONS = {
+    "library_add": "資料追加", "library_update": "資料更新",
+    "library_remove": "資料退避", "library_restore": "資料復元",
     "start": "アプリ起動", "stop": "アプリ終了", "cleanup": "自動削除の確認・整理",
     "login": "ログイン", "logout": "ログアウト", "password": "パスワード変更",
     "account": "アカウント作成", "group": "グループ設定",

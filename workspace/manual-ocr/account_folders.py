@@ -46,6 +46,7 @@ class AccountFolders:
         if ".." in self.root.parts or not self.root.is_dir() or self.root == self.root.parent:
             raise ValueError("アカウント別の資料を置く親フォルダーを確認してください。")
         self.cached = self.index = None
+        self.parts = {}
 
     def home(self, user_id):
         # ID は Open WebUI が発行。表示名や利用者から渡されたパスは使わない。
@@ -66,7 +67,11 @@ class AccountFolders:
             stamps.append((path.name, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns))
         key = (user_id, stamps)
         if self.cached != key:
+            # 本人の変更がないファイルだけ OCR 結果を再利用し、削除済みの資料は保持しない。
+            previous = self.parts if self.cached and self.cached[0] == user_id else {}
+            self.parts = {n: previous[n] for n, *stamp in stamps
+                          if n in previous and previous[n][0] == tuple(stamp)}
             self.cached = self.index = None
-            self.index = manual_search.Index(folder)
+            self.index = manual_search.Index(folder, self.parts)
             self.cached = key
         return self.index

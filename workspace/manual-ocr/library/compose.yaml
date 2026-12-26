@@ -1,0 +1,27 @@
+name: manual-llm-library
+x-isolated: &isolated
+  network_mode: none
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 40
+  cpus: 2
+  mem_limit: 1g
+  tmpfs: ["/tmp:size=128m,noexec,nosuid"]
+services:
+  writer:
+    <<: *isolated
+    build: {context: ., target: writer}
+    container_name: manual-llm-writer
+    user: "${LIBRARY_UID:-1000}:${LIBRARY_GID:-1000}"
+    volumes:
+      - type: bind
+        source: "${MANUAL_LIBRARY:?Set MANUAL_LIBRARY to your documents directory}"
+        target: /library
+        bind:
+          create_host_path: false
+  ocr:
+    <<: *isolated
+    build: {context: ., target: ocr}
+    container_name: manual-llm-ocr
