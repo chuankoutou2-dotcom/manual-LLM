@@ -114,3 +114,33 @@ class LibraryTests(unittest.TestCase):
             self.commit("remove", role="admin")
             self.assertFalse(self.work.folders.lookup(self.uid).search("Z777"))
             self.assertEqual(read.call_count, 3)
+
+    def test_restore_conflict(self):
+        self.commit("add", self.a)
+        self.commit("update", self.b)
+        version = self.request("list", role="admin")["versions"][0]["version"]
+        plan = self.request("preview", "restore", role="admin", version=version)
+        (self.home / store.ARCHIVE / version / self.name).write_bytes(self.b)
+        with self.assertRaises(ValueError):
+            self.request("approve", "restore", role="admin", version=version, token=plan["token"], approve=True)
+        self.assertEqual(self.path.read_bytes(), self.b)
+
+    def test_role_change(self):
+        plan = self.request("preview", raw=self.a)
+        with self.assertRaises(HTTPException):
+            self.request("approve", raw=self.a, role="temporary", token=plan["token"], approve=True)
+        self.assertFalse(self.path.exists())
+
+    def test_conflicting_case(self):
+        self.path.write_bytes(self.a)
+        with self.assertRaises(ValueError):
+            store.execute(self.home, "saved", "add", name=self.name.upper(), raw=self.b)
+
+    def test_other_formats(self):
+        from test_reader import sample_image, sample_pdf
+        from test_search import sample_slides
+        image = sample_image()
+        for name, content in (("原稿.pptx", sample_slides(image)), ("資料.pdf", sample_pdf(image))):
+            plan = store.execute(self.home, "saved", "add", name=name, raw=content)
+            store.execute(self.home, "saved", "add", name=name, raw=content, expected=plan)
+            self.assertEqual((self.home / name).read_bytes(), content)

@@ -8,6 +8,7 @@
   <script defer src="/manual/account.js"></script>
   <script defer src="/manual/web.js"></script>
   <script defer src="/manual/files.js"></script>
+  <script defer src="/manual/library.js"></script>
 </head>
 <body>
   <header>
@@ -97,9 +98,43 @@
         <button id="edit-word" disabled>Word 編集</button>
         <button id="edit-images" disabled>画像整理</button>
         <button id="refresh-files">一覧を更新</button>
+        <button id="manage-open" hidden>資料管理</button>
       </div>
     </div>
     <p id="file-status" role="status"></p>
+  </dialog>
+  <dialog id="manage" aria-labelledby="manage-heading">
+    <div class="title">
+      <h1 id="manage-heading">資料管理</h1>
+      <button id="manage-close">閉じる</button>
+    </div>
+    <p id="manage-user"></p>
+    <p id="manage-status" role="status"></p>
+    <section id="manage-edit" hidden>
+      <div class="filters">
+        <label for="manage-op">操作</label>
+        <select id="manage-op"></select>
+        <button id="manage-refresh">再読み込み</button>
+      </div>
+      <label id="manage-select">対象の資料
+        <select id="manage-target"></select>
+      </label>
+      <label id="manage-drop">ここに資料を1件ドロップ、またはファイルを選択
+        <input id="manage-file" type="file" accept=".docx,.pdf,.pptx">
+        <small>Word は64 MiB、PDF と PowerPoint は50 MiBまで</small>
+      </label>
+      <p id="manage-choice"></p>
+      <button id="manage-preview">変更内容を確認</button>
+    </section>
+    <section id="manage-review" hidden>
+      <h2 id="manage-summary"></h2>
+      <div id="manage-diff"></div>
+      <p id="manage-effect"></p>
+      <div class="filters">
+        <button id="manage-cancel">取り消す</button>
+        <button id="manage-approve">承認して実行</button>
+      </div>
+    </section>
   </dialog>
   <dialog id="workspace" aria-label="本人の資料の編集">
     <header><strong id="workspace-name"></strong><button id="exit-editor">編集を閉じる</button></header>

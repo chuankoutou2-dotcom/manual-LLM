@@ -1,6 +1,6 @@
 """同一 PC の Open WebUI で、本人・セッション・操作内容に結び付けて承認する。"""
 import json
-from pathlib import Path
+import re
 import secrets
 import time
 from urllib.parse import unquote
@@ -9,7 +9,7 @@ from fastapi import Depends, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from library import bridge
-from library.store import LIMITS, suffix
+from library.store import ARCHIVE, LIMITS, VERSION, suffix
 from word_document import _local
 
 
@@ -26,6 +26,7 @@ class Manager:
             self.pending = {k: v for k, v in self.pending.items() if v[0] > now}
             key = (owner, session)
             home = self.work.folders.home(owner)
+            _local(home / ARCHIVE)
             if phase == "list":
                 return bridge.call(home, role, "list")
             pending = self.pending.pop(key, None)
@@ -38,10 +39,12 @@ class Manager:
             name = meta.get("name")
             ext = suffix(name)
             _local(home / name)
-            _local(home / "資料履歴")
             version = meta.get("version", "")
-            if not isinstance(version, str):
+            if (not isinstance(version, str) or (op == "restore" and not re.fullmatch(VERSION, version))
+                    or (op != "restore" and version)):
                 raise ValueError("復元する版を選んでください。")
+            if op == "restore":
+                _local(home / ARCHIVE / version / name)
             source = meta.get("source", "")
             modified = meta.get("modified", 0)
             if op in ("add", "update"):

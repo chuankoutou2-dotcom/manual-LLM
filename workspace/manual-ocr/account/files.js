@@ -46,6 +46,7 @@ function listFiles() {
   runFileAction("資料を確認しています…", "list", {}, data => {
     element("directory").textContent = data.folder;
     fileOptions.hidden = false;
+    element("manage-open").hidden = !current.library || !["admin", "saved"].includes(current.kind);
     documentsList.replaceChildren();
     for (const name of data.files) {
       const label = document.createElement("label");
@@ -70,6 +71,7 @@ element("files").onclick = () => {
 element("files-close").onclick = () => library.close();
 element("refresh-files").onclick = listFiles;
 library.onclose = () => {
+  element("manage").close();
   fileRequest++;
   fileOptions.hidden = true;
   for (const id of ["answer", "directory", "documents", "file-status"]) element(id).replaceChildren();

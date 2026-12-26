@@ -85,3 +85,22 @@ footer span { margin-right: auto; }
   background: #123b3f; color: white; border: 0; padding: 0; }
 #workspace[open] { display: flex; flex-direction: column; }
 #workspace-name { max-width: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+#manage { width: min(560px, 96vw); max-height: 90dvh; border: 0; border-radius: 16px;
+  padding: 24px; color: #18363b; overflow-wrap: anywhere; }
+#manage::backdrop { background: #071f2a99; }
+#manage-user, #manage small { color: #496969; }
+#manage-status:not(:empty) { background: #fff3da; padding: 10px; border-radius: 8px; }
+#manage label:not([hidden]) { display: block; }
+#manage-select { margin: 18px 0; }
+#manage-target { display: block; width: 100%; margin-top: 6px; text-overflow: ellipsis; }
+#manage-drop { margin-top: 18px; padding: 18px; border: 2px dashed #85b9b4;
+  background: #f2faf9; border-radius: 12px; cursor: pointer; }
+#manage-drop.dragging { border-color: #007769; background: #daf5eb; }
+#manage-file { display: block; width: 100%; margin: 12px 0; }
+#manage h2 { font-size: 17px; }
+#manage-diff p { padding: 12px; border-radius: 8px; background: #eef5f7; white-space: pre-line; }
+#manage-diff p:last-child { background: #e1f5eb; }
+#manage button:enabled:hover, #manage button:focus-visible, #manage-open, #manage-preview,
+#manage-approve { color: white; background: #145d59; }
+#manage button:disabled { opacity: .45; cursor: default; }
