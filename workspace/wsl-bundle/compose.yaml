@@ -1,0 +1,31 @@
+services:
+  ui:
+    image: manual-local-ui:1
+    pull_policy: never
+    network_mode: none
+    init: true
+    stop_grace_period: 90s
+    user: "${APP_USER:?}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    cpus: 4
+    mem_limit: 12g
+    tmpfs: ["/tmp:size=2g,nosuid,nodev,mode=1777"]
+    environment:
+      UI_PORT: "${UI_PORT:?}"
+      TZ: Asia/Tokyo
+    volumes:
+      - type: bind
+        source: "${DOCUMENTS:?}"
+        target: /library
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${PRIVATE_DIR:?}"
+        target: /app/private
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${RUN_DIR:?}"
+        target: /run/manual
+        bind: {create_host_path: false}

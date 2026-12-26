@@ -51,3 +51,15 @@ class SharedPC(unittest.TestCase):
             self.assertEqual(env["ENABLE_WEB_SEARCH"], "false")
             self.assertNotIn("MANUAL_WEB_ENDPOINT", env)
         self.assertEqual(os.environ.copy(), before)
+
+    def test_container_library_is_opt_in(self):
+        with TemporaryDirectory() as tmp, patch("start_ui.shutil.which", return_value="open-webui"), \
+                patch.dict(os.environ, {"MANUAL_EMBEDDED_LIBRARY": "1"}):
+            args = (Path(tmp), "local", "key", 18080)
+            self.assertNotIn("MANUAL_EMBEDDED_LIBRARY", ui_command(*args)[1])
+            _, env = ui_command(*args, embedded=True)
+            self.assertEqual(env["MANUAL_EMBEDDED_LIBRARY"], "1")
+            self.assertNotIn("MANUAL_DOCKER_LIBRARY", env)
+            self.assertNotIn("MANUAL_WEB_ENDPOINT", env)
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+            parse_options(["--embedded-library", "--docker-library"])

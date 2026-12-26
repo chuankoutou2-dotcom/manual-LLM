@@ -1,0 +1,16 @@
+**
+!app/
+!app/*.py
+!app/requirements.txt
+!app/account/
+!app/account/*.js
+!app/account/*.css
+!app/account/*.html
+!app/library/
+!app/library/*.py
+!app/review/
+!app/review/*.html
+!app/review/*.css
+!app/review/*.js
+!relay.py
+!entry.py

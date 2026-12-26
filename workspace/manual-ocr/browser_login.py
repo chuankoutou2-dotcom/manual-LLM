@@ -93,7 +93,8 @@ def install(app, port, group_name, history):
     root = os.environ.get("MANUAL_DOCUMENTS_ROOT")
     work = add_folder_routes(router, get_human_user, history, root, os.environ.get("MANUAL_WORD_AI") == "1")
 
-    docker_library = bool(work and os.environ.get("MANUAL_DOCKER_LIBRARY") == "1")
+    docker_library = bool(work and (os.environ.get("MANUAL_DOCKER_LIBRARY") == "1"
+                                    or os.environ.get("MANUAL_EMBEDDED_LIBRARY") == "1"))
 
     async def membership(user, *, strict=False):
         if user.role != "user" or user.archived_at:

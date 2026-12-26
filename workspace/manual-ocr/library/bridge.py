@@ -34,6 +34,10 @@ def check_services():
 
 
 def call(home, role, op, raw=b"", **kwargs):
+    if os.environ.get("MANUAL_EMBEDDED_LIBRARY") == "1":
+        # コンテナ内では同じ権限・版確認を直接行い、Docker の操作権限を渡さない。
+        from library.store import execute
+        return execute(home, role, op, raw=raw, **kwargs)
     # Windows 側とコンテナ側で同じ利用者フォルダーが見えている場合のみ実行する。
     proof = home / (".mount-" + uuid4().hex)
     proof.touch(exist_ok=False)

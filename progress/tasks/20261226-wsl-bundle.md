@@ -1,7 +1,7 @@
 ---
 status: in_progress
 owner: codex
-updated: 2026-12-26 09:07 UTC
+updated: 2026-12-26 09:12 UTC
 branch: codex/wsl-bundle
 started: 2026-12-26 09:07 UTC
 base: 0fc08b2c3e6a626dda1b43a4378ceef0e04e3f42
@@ -37,12 +37,24 @@ base: 0fc08b2c3e6a626dda1b43a4378ceef0e04e3f42
 - 最後に確認したコミットID・リモート反映状況: 0fc08b2c3e6a626dda1b43a4378ceef0e04e3f42 を確認。本記録は同時に作業枝へ送信し照合する。
 - 中断理由・再開条件・担当交代の承認根拠: 中断・交代なし。
 
+### 2026-12-26 09:12 UTC [codex] コンテナ内で資料管理とOCRを動かし専用の通信経路を追加
+
+- 完了・作業中・未着手: コンテナ内で資料管理とOCRを動かし専用の通信経路を追加
+- 機能別の実装済み／未実装、完成／未完成: 111件成功。初回はクラウドのCPU上限で起動できず4に修正。統合検証中
+- 変更ファイルと理由・未保存範囲: workspace/manual-ocr/browser_login.py workspace/manual-ocr/library/bridge.py workspace/manual-ocr/start_ui.py workspace/manual-ocr/test_shared_pc.py workspace/wsl-bundle/.dockerignore workspace/wsl-bundle/Dockerfile workspace/wsl-bundle/compose.yaml workspace/wsl-bundle/ai.yaml workspace/wsl-bundle/relay.py workspace/wsl-bundle/entry.py workspace/wsl-bundle/launch.py workspace/wsl-bundle/check_container.py。実機データなし。
+- 試験名・実行場所・コマンド・対象版: クラウドで python -m unittest discover、Docker 29 で docker build、launch.py check の両構成
+- 検証済みの結果（成功・失敗・スキップ）と未検証項目: 111件成功。初回はクラウドのCPU上限で起動できず4に修正。統合検証中。実機と実モデルは未検証。
+- 発見した不具合・修正・未解決事項: 実機固有の動作確認は別工程。
+- 次の具体的操作・再開時の注意: 実際のコンテナとブラウザーを使った確認、移行キットの作成
+- 最後に確認したコミットID・リモート反映状況: 4edcad5cbe90443f1e1616b72cf10422bdf97c8e を確認。本記録は同時に作業枝へ送信し照合する。
+- 中断理由・再開条件・担当交代の承認根拠: 中断・交代なし。
+
 ## 連絡
 
 - 実機を使わない作業のみ許可済み。
 
 ## 引き継ぎ
 
-- 残っていること: 既存の起動処理と Docker ビルドを確認
-- 次にすること: 既存の起動処理と Docker ビルドを確認
+- 残っていること: 実際のコンテナとブラウザーを使った確認、移行キットの作成
+- 次にすること: 実際のコンテナとブラウザーを使った確認、移行キットの作成
 - 注意点: 実機への操作・インストールは明示指示まで禁止。

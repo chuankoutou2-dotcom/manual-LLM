@@ -180,7 +180,7 @@ def local_search(index, generate=False, history=None):
             yield endpoint
 
 
-def ui_command(state, url, key, port, ollama=False, search=None, folders=None):
+def ui_command(state, url, key, port, ollama=False, search=None, folders=None, *, embedded=False):
     exe = shutil.which("open-webui", path=str(Path(sys.executable).parent))
     if not exe:
         sys.exit("Open WebUI の仮想環境の Python で起動してください。")
@@ -219,7 +219,9 @@ def ui_command(state, url, key, port, ollama=False, search=None, folders=None):
         ALLOWED_FILE_EXTENSIONS=",".join(ext[1:] for ext in EXTENSIONS),
         FILE_MAX_SIZE="50",
     )
-    if os.environ.get("MANUAL_DOCKER_LIBRARY") == "1":
+    if embedded:
+        env["MANUAL_EMBEDDED_LIBRARY"] = "1"
+    elif os.environ.get("MANUAL_DOCKER_LIBRARY") == "1":
         env["MANUAL_DOCKER_LIBRARY"] = "1"
     if ollama:
         env.update(local_models.settings())
@@ -256,7 +258,9 @@ def parse_options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ollama", action="store_true", help="同じ PC の Ollama を使う")
     parser.add_argument("--web-search", action="store_true", help="会社の許可済み接続先で都度承認の Web 検索を使う")
-    parser.add_argument("--docker-library", action="store_true", help="資料管理と OCR にこの PC の専用コンテナを使う")
+    library = parser.add_mutually_exclusive_group()
+    library.add_argument("--embedded-library", action="store_true", help="コンテナ内で資料管理と OCR を直接実行する")
+    library.add_argument("--docker-library", action="store_true", help="資料管理と OCR にこの PC の専用コンテナを使う")
     parser.add_argument("--documents", type=Path, help="資料の親フォルダー（今回のみ private/documents.txt より優先）")
     parser.add_argument("--port", type=int, default=8080, help="この PC の画面用ポート（既定 8080）")
     parser.add_argument("--ollama-port", type=int, help="--ollama 使用時の接続ポート（既定 11434）")
@@ -302,10 +306,11 @@ if __name__ == "__main__":
         history = History(state)
         web_url = load_endpoint(state.parent / "web-search.json") if args.web_search else ""
         index = configured_folders(args.documents, state.parent / "documents.txt")
-        if args.docker_library and index is None:
+        if (args.docker_library or args.embedded_library) and index is None:
             raise ValueError("Docker の資料管理には --documents または private/documents.txt が必要です。")
         with local_reader(history) as (url, key), local_search(index, args.ollama, history) as search:
-            command, env = ui_command(state, url, key, args.port, args.ollama, search, index)
+            command, env = ui_command(state, url, key, args.port, args.ollama, search, index,
+                                      embedded=args.embedded_library)
             if web_url:
                 env["MANUAL_WEB_ENDPOINT"] = web_url
             sys.exit(run_ui(command, env, state))
