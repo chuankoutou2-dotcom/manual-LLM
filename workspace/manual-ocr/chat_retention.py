@@ -232,6 +232,9 @@ if __name__ == "__main__":
     if os.name == "nt":
         signal.signal(signal.SIGBREAK, stop)
     try:
+        if len(sys.argv) > 2:
+            import local_models
+            local_models.PORT = int(sys.argv[2])
         serve(int(sys.argv[1]))
     except KeyboardInterrupt:
         pass

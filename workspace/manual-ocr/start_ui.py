@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 from threading import Thread
@@ -226,7 +227,11 @@ def ui_command(state, url, key, port, ollama=False, search=None, folders=None):
         env["MANUAL_DOCUMENTS_ROOT"] = str(folders.root)
         env["MANUAL_WORD_AI"] = "1" if ollama else "0"
     runner = Path(__file__).resolve().with_name("chat_retention.py")
-    return [sys.executable, str(runner), str(port)], env
+    command = [sys.executable, str(runner), str(port)]
+    if ollama:
+        # Word 編集は UI の子プロセス、資料検索は起動元から同じ Ollama に接続する。
+        command.append(str(local_models.PORT))
+    return command, env
 
 
 def run_ui(command, env, state):
@@ -245,12 +250,41 @@ def run_ui(command, env, state):
             return 1
 
 
-if __name__ == "__main__":
+def parse_options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ollama", action="store_true", help="同じ PC の Ollama を使う")
     parser.add_argument("--web-search", action="store_true", help="会社の許可済み接続先で都度承認の Web 検索を使う")
     parser.add_argument("--documents", type=Path, help="資料の親フォルダー（今回のみ private/documents.txt より優先）")
-    args = parser.parse_args()
+    parser.add_argument("--port", type=int, default=8080, help="この PC の画面用ポート（既定 8080）")
+    parser.add_argument("--ollama-port", type=int, help="--ollama 使用時の接続ポート（既定 11434）")
+    args = parser.parse_args(argv)
+    if args.ollama_port is not None and not args.ollama:
+        parser.error("--ollama-port には --ollama が必要です。")
+    if args.ollama_port is None:
+        args.ollama_port = local_models.PORT
+    if not all(1024 <= n <= 65535 for n in (args.port, args.ollama_port)):
+        parser.error("ポートは 1024～65535 で指定してください。")
+    if args.ollama and args.port == args.ollama_port:
+        parser.error("画面と Ollama には別のポートを指定してください。")
+    return args
+
+
+def check_ui_port(port):
+    # 履歴整理やモデル確認より先に競合を検出する。最終的な確保は Web サーバーで行う。
+    with socket.socket() as probe:
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError as error:
+            raise ValueError(f"画面用の {port} 番を使えません。他のアプリは停止せず --port で別の番号を指定してください。") from error
+
+
+if __name__ == "__main__":
+    args = parse_options()
+    local_models.PORT = args.ollama_port
+    try:
+        check_ui_port(args.port)
+    except ValueError as error:
+        sys.exit(str(error))
     try:
         check_languages()
     except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -261,7 +295,7 @@ if __name__ == "__main__":
         web_url = load_endpoint(state.parent / "web-search.json") if args.web_search else ""
         index = configured_folders(args.documents, state.parent / "documents.txt")
         with local_reader(history) as (url, key), local_search(index, args.ollama, history) as search:
-            command, env = ui_command(state, url, key, 8080, args.ollama, search, index)
+            command, env = ui_command(state, url, key, args.port, args.ollama, search, index)
             if web_url:
                 env["MANUAL_WEB_ENDPOINT"] = web_url
             sys.exit(run_ui(command, env, state))
