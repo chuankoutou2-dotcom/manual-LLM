@@ -1,7 +1,7 @@
 ---
-status: in_progress
+status: done
 owner: codex
-updated: 2026-12-26 02:45 UTC
+updated: 2026-12-26 02:46 UTC
 branch: codex/network-guide
 started: 2026-12-25 18:11 UTC
 base: e661b5109557220a99b7e3765458c22f88c90088
@@ -11,10 +11,10 @@ base: e661b5109557220a99b7e3765458c22f88c90088
 
 ## 目的と完成条件
 
-- [ ] 現行構成での Windows 設定と Docker 側の隔離例を区別する。
-- [ ] 都度承認の検索、検証、復旧、制限を初心者向けに示す。
-- [ ] 編集用 Word と印刷用 PDF を作成して照合する。
-- [ ] 追加依頼の資料別置きについて保存先の継続設定、本人範囲の試験、手順の追記を行う。
+- [x] 現行構成での Windows 設定と Docker 側の隔離例を区別する。
+- [x] 都度承認の検索、検証、復旧、制限を初心者向けに示す。
+- [x] 編集用 Word と印刷用 PDF を作成して照合する。
+- [x] 追加依頼の資料別置きについて保存先の継続設定、本人範囲の試験、手順の追記を行う。
 
 ## 触る範囲
 
@@ -73,6 +73,18 @@ base: e661b5109557220a99b7e3765458c22f88c90088
 - 最後に確認したコミットID・リモート反映状況: 504b3b0e3529f2b866aee52219e4376e50baeb3e 一致。今回分は送信後に照合。
 - 中断理由・再開条件・担当交代の承認根拠: 利用者の再開指示に基づく。交代なし。
 
+### 2026-12-26 02:46 UTC [codex] 使用予定一覧と閲覧資料の別置き・外部通信の設定手順書を納品
+
+- 完了・作業中・未着手: 設定手順書、使用予定一覧、付属する設定例の確認を完了。
+- 機能別の実装済み／未実装、完成／未完成: 閲覧資料の別置き設定と手順書、使用予定一覧を完成。
+- 変更ファイルと理由・未保存範囲: workspace/network-guide/README.md outputs/network-guide/components.docx outputs/network-guide/components.pdf outputs/network-guide/network-guide.docx outputs/network-guide/network-guide.pdf outputs/network-guide/compose.yaml。当枝の作業分のみ。試験用の一時ファイルは対象外。
+- 試験名・実行場所・コマンド・対象版: クラウドの 7b6e28e からの変更を含む。docker compose -f workspace/network-guide/compose.yaml config --quiet と config --format json、LibreOffice で PDF 化後に python /workspace/scratch/netguide/validate.py で Word・PDF の構成と設定を照合。
+- 検証済みの結果と未検証項目: 手順書14ページと一覧1ページ、リンク11件、設定例の本文一致と内部ネットワーク・公開先・読み取り専用の指定を確認。。Windows と実資料は未検証。
+- 発見した不具合・修正・未解決事項: 公式本文の取得不可。実機検証は別途。
+- 次の具体的操作・再開時の注意: 利用者が Windows への導入を指示するまで実機への変更はしない。企業利用条件と試験環境の確認を行う。
+- 最後に確認したコミットID・リモート反映状況: 7b6e28e086e2b2f448e92d26eeb73e7989fbb72d 一致。今回分は送信後に照合。
+- 中断理由・再開条件・担当交代の承認根拠: 利用者の再開指示に基づく。交代なし。
+
 ## 連絡
 
 - 設定は利用者自身が行う。今回の依頼は手順書のみ。
@@ -80,6 +92,6 @@ base: e661b5109557220a99b7e3765458c22f88c90088
 
 ## 引き継ぎ
 
-- 残っていること: 手順書の出力と照合。
-- 次にすること: 資料の配置と使用予定の構成を手順書に追加。
+- 残っていること: Windows 実機・Docker・検索先での動作確認。
+- 次にすること: 利用者が Windows への導入を指示するまで実機への変更はしない。企業利用条件と試験環境の確認を行う。
 - 注意点: 指示までWindows導入禁止。mainへの統合は別途判断。
