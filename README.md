@@ -10,8 +10,10 @@ LLM を動かすためのプロジェクトです。複数の AI と人間が、
 | --- | --- |
 | 目的 | 手元の資料を検索し、画像入りマニュアルの読解と Word の編集を支援する |
 | 使うモデル | [Qwen3-VL 8B（画像）と Qwen3 14B（文章）](docs/decisions/20261224-qwen-models.md) |
-| 実行環境(PC・GPU・クラウド) | Windows 10 Enterprise、RTX 5070 Ti（16 GB）。**利用者の明示的な指示まで Windows PC へのインストール禁止**。クラウドは開発・検証用 |
+| 実行環境(PC・GPU・クラウド) | Windows 11 Enterprise 25H2、RTX 5070 Ti（16 GB）。**利用者の明示的な指示まで Windows PC へのインストール禁止**。クラウドは開発・検証用 |
 | 使用言語・フレームワーク | [試作](workspace/manual-ocr/README.md) は Python、Open WebUI、Tesseract、ローカルの Ollama 接続 |
+
+[アプリ導入前に実機で Docker だけを準備する手順書](workspace/docker-first/README.md)
 
 「未定」の項目を AI が推測で確定してはいけません。必要になったら人間に確認し、決まったらこの表を更新します。
 

@@ -1,17 +1,17 @@
 # 兼用 PC で使うための設定手順書
 
-**manual-LLM　｜　Windows 10 Enterprise　｜　第2版**
+**manual-LLM　｜　Windows 11 Enterprise 25H2　｜　第2.1版**
 
 ## 01　業務用の通信と設定を維持する
 
-メール、社内システム、Web 会議、普段の Word を使い続けながら、マニュアル検索を試す手順です。使用予定の機器とソフトは14ページにまとめています。
+**アプリ導入後の手順です。**　Docker を先に準備する場合は別冊[Docker だけを先に準備する手順書](https://github.com/chuankoutou2-dotcom/manual-LLM/blob/codex/docker-first/workspace/docker-first/README.md)から始めます。使用予定の機器とソフトは14ページにまとめています。
 
 > **初版からの変更**　この PC では回線を切断しません。共用の Python、ブラウザー、Word などへの一括ブロックも行いません。初版の設定をすでに行った場合は10ページを確認してください。
 
 | 運用方法 | 用途 | 読むページ |
 | --- | --- | --- |
 | A　基本構成 | まずは機密情報を含まないテスト用の資料で検索・編集を確認。AI は任意。 | 2～5、10～13 |
-| B　Docker 併用 | 専用の Ollama だけをコンテナで試す。既存のサービスは維持。 | A の後に 6～7、9 |
+| B　Docker 併用 | この例は Ollama 用。資料管理・OCR のコンテナは別冊の手順で追加可能。 | A の後に 6～7、9 |
 | C　承認制の検索 | 会社が接続先と通信制御を承認した場合のみ。通常は無効。 | A の後に 8～9 |
 
 ### アプリが使う範囲
@@ -43,7 +43,7 @@
 
 ### 2　使える環境か確認する
 
-- Windows キー＋R で winver と入力します。Windows 10 Enterprise の種類、OS ビルド、更新提供状況を管理者と確認します。Docker を試す場合は6ページも参照します。
+- Windows キー＋R で winver と入力します。Windows 11 Enterprise 25H2 の表示、OS ビルド、更新提供状況を管理者と確認します。Docker を試す場合は6ページも参照します。
 - アプリ専用のフォルダーと Python 仮想環境 .venv を使います。共通の Python へ追加インストールしたり、システムの環境変数を変更したりしません。
 - この手順書はソフトの準備後に使います。未導入なら、会社の導入承認や利用者からの指示を待ちます。Docker や WSL の有効化は PC 全体に影響する可能性があります。
 
@@ -166,7 +166,7 @@ Ctrl＋Shift＋Esc で「パフォーマンス」を開き、起動前、検索�
 
 B は任意の検証用構成です。Ollama を1つのコンテナで動かし、Windows のアプリから専用の 127.0.0.1:11435 で接続します。コンテナにはモデルのコピーだけを渡します。
 
-> **対応条件を先に確認**　Windows 10 Enterprise という名称だけでは Docker Desktop の対応可否を判断できません。12ページの公式要件と実際のビルド、WSL 2、GPU ドライバー、法人利用契約を確認します。条件を満たさない場合は A を継続します。
+> **対応条件を先に確認**　Windows 11 Enterprise 25H2 という名称だけでは Docker Desktop の対応可否を判断できません。12ページの公式要件と実際のビルド、WSL 2、GPU ドライバー、法人利用契約を確認します。条件を満たさない場合は A を継続します。
 
 ### 1　既に導入済みの環境を確認する
 
@@ -384,21 +384,21 @@ docker compose -f compose.yaml -p manual-llm-lab stop ollama
 
 ### この手順書の前提
 
-対象は EPSON Endeavor Pro9300、Windows 10 Enterprise、メモリ 128 GB、GeForce RTX 5070 Ti 16 GB、D ドライブに保存する構成です。Docker Desktop の導入と利用権、Windows の更新状況、社内規程への適合は個別の確認が必要です。
+対象は EPSON Endeavor Pro9300、Windows 11 Enterprise 25H2、メモリ 128 GB、GeForce RTX 5070 Ti 16 GB、D ドライブに保存する構成です。Docker Desktop の導入と利用権、Windows の更新状況、社内規程への適合は個別の確認が必要です。
 
 | 項目 | 作成時に確認した範囲 |
 | --- | --- |
-| アプリ | 開発版 29f8a68 の起動引数、待ち受け、モデル、検索先の設定、送信前の確認処理 |
+| アプリ | 開発版 637c353 の起動引数、待ち受け、モデル、検索先の設定、送信前の確認処理 |
 | Docker | クラウドの Docker Compose v2.40.3 で設定ファイルの構文と展開後の値を確認 |
-| 未検証 | 兼用 PC の業務負荷・通信制御、GPU、コンテナの起動とポート公開、実モデル、検索先、実資料 |
+| 未検証 | 兼用 PC の業務負荷・通信制御、GPU、Ollama コンテナの起動とポート公開、実モデル、検索先、実資料 |
 
 ### 会社の担当者と確認する公式ページ
 
-以下は導入前の確認先です。2026年12月25日の確認時は公式サイトの取得が HTTP 403 となり、最新版の本文は未確認です。各製品の現行要件を確認してから設定してください。
+以下は導入前の確認先です。2026年12月25～26日の確認時は公式サイトの取得が HTTP 403 となり、最新版の本文は未確認です。各製品の現行要件を確認してから設定してください。
 
 | 発行元 | 参照項目 |
 | --- | --- |
-| Microsoft | [Windows 10 Enterprise のライフサイクル](https://learn.microsoft.com/ja-jp/lifecycle/products/windows-10-enterprise-and-education) |
+| Microsoft | [Windows 11 のリリース情報](https://learn.microsoft.com/ja-jp/windows/release-health/windows11-release-information) |
 | Microsoft | [ファイアウォールの規則](https://learn.microsoft.com/ja-jp/windows/security/operating-system-security/network-security/windows-firewall/rules) |
 | Microsoft | [ファイアウォールのログ設定](https://learn.microsoft.com/ja-jp/windows/security/operating-system-security/network-security/windows-firewall/configure-logging) |
 | Docker | [Windows の導入条件と契約](https://docs.docker.com/desktop/setup/install/windows-install/) |
@@ -408,8 +408,8 @@ docker compose -f compose.yaml -p manual-llm-lab stop ollama
 
 ### 関連ファイル
 
-- [対象版のアプリの説明書](https://github.com/chuankoutou2-dotcom/manual-LLM/blob/29f8a6823499d060dbd12a4ef19fbbaf83b73f0c/workspace/manual-ocr/README.md)
-- 設定例は compose.yaml です。手順書を読むだけでは PC やネットワークの設定は変わりません。
+- [対象版のアプリの説明書](https://github.com/chuankoutou2-dotcom/manual-LLM/blob/codex/docker-first/workspace/manual-ocr/README.md)
+- [Docker から閲覧資料を更新する手順](https://github.com/chuankoutou2-dotcom/manual-LLM/blob/637c353dc3e807dfae5d09eed1bb8a95b942c4c9/workspace/manual-ocr/library/README.md)　資料管理と OCR のコンテナはこの手順で準備します。
 
 ## 13　閲覧資料をプログラムと別の場所に置く
 
@@ -458,7 +458,7 @@ D:\閲覧資料
 
 | 項目 | 利用者から伺った構成 |
 | --- | --- |
-| 本体・OS | EPSON Endeavor Pro9300 ／ Windows 10 Enterprise |
+| 本体・OS | EPSON Endeavor Pro9300 ／ Windows 11 Enterprise 25H2 |
 | CPU・メモリ | Intel Core Ultra 9 285K、24コア ／ 128 GB |
 | GPU | NVIDIA GeForce RTX 5070 Ti、ビデオメモリ 16 GB |
 | SSD | システム用 512 GB ／ データ用 2 TB（D ドライブ） |
@@ -483,7 +483,7 @@ D:\閲覧資料
 
 | 項目 | 条件・用途 |
 | --- | --- |
-| Docker Desktop・WSL 2 | Ollama を隔離する試験用。OS 対応、GPU ドライバー、法人契約を確認 |
+| Docker Desktop・WSL 2 | 資料管理・OCR、または Ollama の隔離。法人契約を確認 |
 | 社内承認が必要な検索先 | 接続先と通信制御の承認までは無効。送信のたびに本人が承認 |
 | GitHub | 開発用のコードと手順書を管理。業務資料や設定内容は送信しない |
 
